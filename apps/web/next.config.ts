@@ -7,6 +7,13 @@ const nextConfig: NextConfig = {
   },
   cacheComponents: true,
   partialPrefetching: true,
+  // Static redirect handled by the router before rendering (no page component needed).
+  async redirects() {
+    return [
+      { source: "/", destination: "/chats", permanent: false },
+      { source: "/settings", destination: "/settings/account", permanent: false },
+    ]
+  },
   turbopack: {
     rules: {
       "*.css": {

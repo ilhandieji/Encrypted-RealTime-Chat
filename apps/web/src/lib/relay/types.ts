@@ -1,0 +1,88 @@
+// Domain types shared by the UI and every RelayClient implementation.
+// When the NestJS API exists, its response DTOs should match these shapes.
+
+export type Presence = "online" | "away" | "dnd" | "offline"
+
+/** What the user chooses; "invisible" is shown to others as "offline". */
+export type PresencePreference = "online" | "away" | "dnd" | "invisible"
+
+export type AvatarColor = "orange" | "rose" | "violet" | "blue" | "teal" | "green" | "slate"
+
+export interface User {
+  id: string
+  username: string
+  displayName: string
+  about: string
+  avatarColor: AvatarColor
+  presence: Presence
+  lastSeenAt: string // ISO date
+  joinedAt: string
+}
+
+export interface Me extends User {
+  email: string
+  presencePreference: PresencePreference
+}
+
+/** Relationship from the current user's point of view (Discord-style friends). */
+export type ContactStatus = "friend" | "incoming" | "outgoing" | "blocked"
+
+export interface Contact {
+  userId: string
+  status: ContactStatus
+  since: string
+}
+
+export type ChatKind = "direct" | "group"
+
+export interface Chat {
+  id: string
+  kind: ChatKind
+  /** Group chats only; direct chats take the other member's name. */
+  title?: string
+  avatarColor?: AvatarColor
+  memberIds: string[]
+  ownerId?: string
+  createdAt: string
+  lastMessageAt: string
+  unreadCount: number
+  // per-user flags
+  pinned: boolean
+  muted: boolean
+  archived: boolean
+}
+
+/** Delivery state of messages sent by the current user (WhatsApp ticks). */
+export type DeliveryStatus = "sending" | "sent" | "delivered" | "read" | "failed"
+
+export interface Reaction {
+  emoji: string
+  userIds: string[]
+}
+
+export interface Message {
+  id: string
+  chatId: string
+  authorId: string
+  body: string
+  createdAt: string
+  editedAt?: string
+  deletedAt?: string
+  replyToId?: string
+  reactions: Reaction[]
+  status: DeliveryStatus
+  /** Client-generated id that links an optimistic message to the saved one. */
+  clientId?: string
+  /** System messages ("Sara created the group"). */
+  system?: boolean
+}
+
+export interface Bootstrap {
+  me: Me
+  users: User[]
+  contacts: Contact[]
+  chats: Chat[]
+  messages: Message[]
+}
+
+export type ProfilePatch = Partial<Pick<Me, "displayName" | "username" | "about" | "avatarColor">>

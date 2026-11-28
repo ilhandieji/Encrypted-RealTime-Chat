@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "src/app/(app)/chats/_components/message-row.tsx"
+        ],
+        "createdAt": "2026-11-28T13:56:00.340Z",
+        "reason": "assistant decided: reply-quote bar inside a chat bubble is the standard messaging convention (WhatsApp/Telegram) marking quoted content, not a decorative side-tab"
+      }
+    ]
+  }
+}
