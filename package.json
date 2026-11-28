@@ -1,0 +1,22 @@
+{
+  "name": "relay",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Relay — realtime messaging application (pnpm monorepo)",
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=24.11"
+  },
+  "scripts": {
+    "dev": "pnpm --recursive --parallel --filter \"./apps/*\" run dev",
+    "dev:web": "pnpm --filter @relay/web run dev",
+    "dev:api": "pnpm --filter @relay/api run dev",
+    "build": "pnpm --recursive run build",
+    "lint": "pnpm --recursive run lint",
+    "typecheck": "pnpm --recursive run typecheck",
+    "test": "pnpm --recursive --if-present run test",
+    "infra:up": "docker compose -f infrastructure/docker-compose.yml --env-file infrastructure/.env up -d",
+    "infra:down": "docker compose -f infrastructure/docker-compose.yml --env-file infrastructure/.env down",
+    "infra:logs": "docker compose -f infrastructure/docker-compose.yml --env-file infrastructure/.env logs -f"
+  }
+}

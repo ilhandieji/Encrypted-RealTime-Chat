@@ -1,3 +1,11 @@
+packages:
+  - apps/*
+  - packages/*
+
+# pnpm blocks dependency lifecycle scripts by default; only these may run.
 allowBuilds:
+  prisma: true            # preinstall: Node version check
+  "@prisma/engines": true # postinstall: downloads schema-engine for migrate
   sharp: false
   unrs-resolver: false
+  "@scarf/scarf": false  # install telemetry from swagger-ui-dist

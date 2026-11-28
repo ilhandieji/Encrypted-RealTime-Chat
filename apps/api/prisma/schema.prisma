@@ -1,0 +1,15 @@
+// Relay database schema — https://www.prisma.io/docs/orm/prisma-schema
+// Models are intentionally not defined yet; they are designed and added by the project owner.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  runtime             = "nodejs"
+  // Match the API: ESM output with ".js" relative imports (module: nodenext).
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
