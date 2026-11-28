@@ -11,9 +11,17 @@ The two apps deploy **independently**. Vercel hosts only Next.js; the NestJS API
 | `PORT` | api | `4000` | — | — | provided by the platform |
 | `DATABASE_URL` | api | `.env` | — | — | managed PostgreSQL URL |
 | `REDIS_URL` | api | `.env` | — | — | managed Redis URL (when used) |
+| `JWT_ACCESS_SECRET` | api | `.env` (generated) | — | — | secret, `openssl rand -hex 32` |
+| `WEB_URL` | api | `http://localhost:3000` | — | — | production web URL (OAuth redirects back here) |
+| `API_PUBLIC_URL` | api | `http://localhost:4000` | — | — | public API origin (OAuth callback URLs) |
+| `COOKIE_DOMAIN` | api | unset | — | — | parent domain, e.g. `.relay.com` |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | api | `.env` (optional) | — | — | OAuth app |
+| `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | api | `.env` (optional) | — | — | OAuth app |
 | `CORS_ORIGINS` | api | `http://localhost:3000` | — | — | Vercel production (+ preview) origins |
 
-`NEXT_PUBLIC_*` values are public (inlined into the browser bundle). Secrets only live on the backend host.
+`NEXT_PUBLIC_*` values are public (inlined into the browser bundle). Every secret (`JWT_ACCESS_SECRET`, OAuth secrets) lives only on the backend host; the web app has no secrets.
+
+Auth cookies need web and API under **one parent domain** (e.g. `relay.com` and `api.relay.com`, with `COOKIE_DOMAIN=.relay.com`) and HTTPS. A `*.vercel.app` web URL with an API on another domain will not keep users signed in. The API trusts one proxy hop in production (`trust proxy`), so the login rate limit sees the real client IP.
 
 ## Frontend — Vercel
 

@@ -27,6 +27,38 @@
 
 PostgreSQL belongs to the API. `PrismaService` (`apps/api/src/prisma`) is the single `PrismaClient` instance, provided globally by `PrismaModule`. Prisma v7 connects through the `@prisma/adapter-pg` driver adapter (node-postgres). The generated client is TypeScript source in `apps/api/src/generated/prisma` (git-ignored, regenerated on install/build).
 
+## Authentication (owned by the API)
+
+```text
+Browser ──POST /auth/login|register──► apps/api ──► PostgreSQL (User, Account, Session)
+   ▲                                      │
+   └──── Set-Cookie (httpOnly): relay_access, relay_refresh, relay_session ◄┘
+Browser ──any API call (cookies attached automatically)──► AccessTokenGuard
+```
+
+No NextAuth. `apps/web` only shows the forms and sends anonymous visitors to `/login`.
+
+| Cookie | Holds | Lifetime | Path | Purpose |
+|---|---|---|---|---|
+| `relay_access` | JWT HS256 `{ sub, sid }` | 15 min | `/` | Proves who is calling. Checked by `AccessTokenGuard` (signature, expiry, session still exists) |
+| `relay_refresh` | 32 random bytes (only its SHA-256 is in `Session`) | 30 days, sliding | `/api/v1/auth` | Gets a new access token at `POST /auth/refresh` |
+| `relay_session` | `1` (no secret) | 30 days | `/` | Lets `apps/web/src/proxy.ts` redirect anonymous visitors. Never trusted by the API |
+| `relay_oauth` | OAuth `state` + PKCE verifier | 10 min | `/api/v1/auth` | Only during a Google/GitHub sign-in |
+
+Rules:
+- All cookies are `httpOnly` (JavaScript cannot read them, so XSS cannot steal a token), `SameSite=Lax`, `Secure` in production. In production web and API must share a parent domain (`app.relay.com` / `api.relay.com`) and `COOKIE_DOMAIN=.relay.com`.
+- **Rotation:** each refresh replaces the refresh token. Presenting an already-rotated token more than 10 s later is treated as theft: every session of that user is deleted. Within 10 s it is the "two tabs refreshed at once" race and only gets 401.
+- **Logout** deletes the `Session` row; because the guard checks the row, the access token stops working at once. `POST /auth/logout-all` signs out every device.
+- **CSRF:** SameSite cookies plus `OriginGuard` (global) — a non-GET request with a foreign `Origin` gets 403.
+- **Rate limit:** register, login and refresh allow 10 requests per minute per IP (`@nestjs/throttler`).
+- **OAuth** (`src/auth/oauth/`): authorization-code flow with `state` and PKCE, written with plain `fetch`. A provider is enabled only when its keys are set; a provider email is linked to an existing account only if the provider marks it verified. `returnTo` must be an internal path.
+- Protect a new route with `@UseGuards(AccessTokenGuard)` and read the user with `@CurrentUser()`. The Socket.IO gateway will use `TokenService.verifyAccess()` on the same cookie.
+- Web side: `src/lib/api.ts` (`apiFetch`, `credentials: "include"`, one automatic refresh on 401) and `src/stores/auth-store.ts` (`/auth/me`, logout).
+
+## End-to-end encryption (planned)
+
+Messages are encrypted on the device with MLS (`ts-mls`); the API only stores public keys, routes encrypted envelopes and deletes them after delivery. History lives in the browser (IndexedDB). Details and threat model: [privacy-model.md](privacy-model.md); build order: [BACKEND_ROADMAP.md](../BACKEND_ROADMAP.md).
+
 ## Realtime architecture (planned, not implemented)
 
 - Socket.IO gateways run inside the NestJS process — this is why the API must be a long-running server and cannot run as Vercel serverless functions.
@@ -56,15 +88,15 @@ PostgreSQL belongs to the API. `PrismaService` (`apps/api/src/prisma`) is the si
 The UI never talks to a backend directly. It depends on one interface:
 
 ```text
-UI (client components) → zustand stores → RelayClient (interface) → MockRelayClient today
-                                                                   → HTTP + Socket.IO client later
+UI (client components) → zustand stores → RelayClient (interface) → ApiRelayClient
+                                                                   (stub today, HTTP + Socket.IO later)
 ```
 
 | File | Role |
 |---|---|
 | `src/lib/relay/types.ts` | Domain types (User, Contact, Chat, Message, …) — the contract the NestJS API should match |
 | `src/lib/relay/client.ts` | `RelayClient` interface + `RelayEvent` union (the realtime events Socket.IO will carry) |
-| `src/lib/relay/mock/*` | In-memory backend: seed data, delivery ticks, typing, auto-replies, presence changes |
+| `src/lib/relay/api-client.ts` | `ApiRelayClient`: talks to the NestJS API. A stub for now; every method fails with "not implemented yet" |
 | `src/lib/relay/index.ts` | `getRelayClient()` — the single swap point for the real client |
 | `src/stores/relay-store.ts` | Client cache built from `bootstrap()` + events; optimistic sending |
 | `src/stores/settings-store.ts` | Persisted preferences (accent hue, text size, notifications, privacy) |

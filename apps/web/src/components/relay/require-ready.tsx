@@ -3,6 +3,7 @@
 import { RefreshCwIcon, WifiOffIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { useAuthStore } from "@/stores/auth-store"
 import { useRelayStore } from "@/stores/relay-store"
 
 /**
@@ -17,13 +18,20 @@ export function RequireReady({ children, fallback }: { children: React.ReactNode
 }
 
 function ConnectionError() {
+  const user = useAuthStore((s) => s.user)
   return (
     <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
       <WifiOffIcon className="size-8 text-muted-foreground" />
       <p className="text-sm text-muted-foreground">Couldn&apos;t connect to Relay.</p>
-      <Button variant="outline" onClick={() => window.location.reload()}>
-        <RefreshCwIcon /> Try again
-      </Button>
+      {user && <p className="text-xs text-muted-foreground">Signed in as {user.email}</p>}
+      <div className="flex gap-2">
+        <Button variant="outline" onClick={() => window.location.reload()}>
+          <RefreshCwIcon /> Try again
+        </Button>
+        <Button variant="ghost" onClick={() => void useAuthStore.getState().logout()}>
+          Sign out
+        </Button>
+      </div>
     </div>
   )
 }

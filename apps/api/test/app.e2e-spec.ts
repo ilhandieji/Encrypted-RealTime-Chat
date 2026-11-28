@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { configureApp } from './../src/app.setup.js';
 
 // An e2e test starts the real app (with the real database from .env) and sends
 // real HTTP requests to it.
@@ -14,7 +15,7 @@ describe('Health (e2e)', () => {
       imports: [AppModule],
     }).compile();
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api/v1'); // main.ts is not used here, so repeat it
+    configureApp(app); // same prefix, cookies and validation as main.ts
     await app.init();
   });
 

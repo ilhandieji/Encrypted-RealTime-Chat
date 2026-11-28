@@ -1,6 +1,6 @@
 # Database
 
-> No application models exist yet. They are designed and added by the project owner; this document describes the infrastructure only.
+> Models today: `User`, `Account`, `Session` (authentication). The server never stores messages (end-to-end encrypted, see [privacy-model.md](privacy-model.md)); the target model for profiles, contacts, devices, conversations and encrypted envelopes is in [BACKEND_ROADMAP.md](../BACKEND_ROADMAP.md#3-target-data-model); the project owner adds it phase by phase. This document describes the infrastructure.
 
 ## Stack
 

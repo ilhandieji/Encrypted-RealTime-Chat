@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { CheckIcon, SettingsIcon, UserRoundIcon } from "lucide-react"
+import { CheckIcon, LogOutIcon, SettingsIcon, UserRoundIcon } from "lucide-react"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useAuthStore } from "@/stores/auth-store"
 import { useRelayStore } from "@/stores/relay-store"
 import type { Presence, PresencePreference } from "@/lib/relay/types"
 import { PresenceDot } from "../presence-dot"
@@ -67,6 +68,9 @@ export function AccountMenu({ side = "right" }: { side?: "right" | "top" }) {
         </DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/settings" />} className="gap-3">
           <SettingsIcon className="size-4" /> Settings
+        </DropdownMenuItem>
+        <DropdownMenuItem variant="destructive" onClick={() => void useAuthStore.getState().logout()} className="gap-3">
+          <LogOutIcon className="size-4" /> Sign out
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

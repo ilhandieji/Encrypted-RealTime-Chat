@@ -1,4 +1,3 @@
-import { InfoIcon } from "lucide-react"
 import { RelayLogo } from "@/components/relay/app-shell/relay-logo"
 
 // Shown on desktop next to the list when no conversation is selected.
@@ -12,9 +11,6 @@ export default function ChatsIndexPage() {
           Pick a conversation from the list, or start a new one. Messages arrive in real time.
         </p>
       </div>
-      <p className="mt-6 flex items-center gap-1.5 text-xs text-muted-foreground">
-        <InfoIcon className="size-3.5" /> Demo mode · data lives only in this tab
-      </p>
     </div>
   )
 }

@@ -1,30 +1,22 @@
-import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { configureApp } from './app.setup.js';
 import { AppModule } from './app.module.js';
+import { ACCESS_COOKIE } from './auth/auth.constants.js';
 
 async function bootstrap() {
   // Nest reads AppModule and creates every module, controller and service in it.
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get(ConfigService);
 
-  // Every route starts with /api/v1 (for example /api/v1/health).
-  app.setGlobalPrefix('api/v1');
+  // Prefix, CORS, cookies, validation (shared with the e2e tests).
+  configureApp(app);
 
-  // CORS decides which websites may call this API from a browser.
-  const origins = config.getOrThrow<string>('CORS_ORIGINS').split(',');
-  app.enableCors({ origin: origins.map((o) => o.trim()), credentials: true });
-
-  // A pipe checks or transforms incoming data before it reaches a controller.
-  // whitelist drops unknown fields, forbidNonWhitelisted rejects them instead.
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    }),
-  );
+  // In production the API runs behind a proxy (Railway, Docker host). Trusting one hop
+  // makes request.ip the real client IP, which the login rate limit needs.
+  if (config.get('NODE_ENV') === 'production') app.set('trust proxy', 1);
 
   // On SIGTERM (Docker, Railway) Nest runs cleanup hooks such as onModuleDestroy.
   app.enableShutdownHooks();
@@ -33,6 +25,7 @@ async function bootstrap() {
   const docs = new DocumentBuilder()
     .setTitle('Relay API')
     .setVersion('1.0')
+    .addCookieAuth(ACCESS_COOKIE)
     .build();
   SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, docs));
 

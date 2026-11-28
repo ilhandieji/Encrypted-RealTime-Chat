@@ -1,6 +1,7 @@
 "use client"
 
 import { Suspense, useEffect } from "react"
+import { useAuthStore } from "@/stores/auth-store"
 import { useRelayStore } from "@/stores/relay-store"
 import { BottomNav, BottomNavView } from "./bottom-nav"
 import { NavRail, NavRailView } from "./nav-rail"
@@ -12,6 +13,8 @@ import { NotificationBridge } from "./notification-bridge"
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   const inConversation = useRelayStore((s) => s.activeChatId !== null)
+  // Who is signed in (redirects to /login if the session is gone).
+  useEffect(() => void useAuthStore.getState().load(), [])
   // init() subscribes to realtime events and returns the unsubscribe function.
   useEffect(() => useRelayStore.getState().init(), [])
 

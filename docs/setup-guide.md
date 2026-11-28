@@ -79,3 +79,17 @@ Swagger UI: http://localhost:4000/api/docs
 pnpm lint && pnpm typecheck && pnpm test && pnpm build
 pnpm --filter @relay/api run test:e2e
 ```
+
+## 7. Sign-in
+
+Email + password works as soon as the API and web are running: open http://localhost:3000 and choose "Create an account".
+All sign-in logic lives in the API; `JWT_ACCESS_SECRET` in `apps/api/.env` is already generated on this machine.
+
+Google and GitHub buttons appear only after you create an OAuth app and put its keys in **`apps/api/.env`**:
+
+| Provider | Where to create it | Callback URL (local) | Variables |
+|---|---|---|---|
+| Google | Google Cloud Console → APIs & Services → Credentials → OAuth client ID (Web application) | `http://localhost:4000/api/v1/auth/google/callback` | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` |
+| GitHub | GitHub → Settings → Developer settings → OAuth Apps → New | `http://localhost:4000/api/v1/auth/github/callback` | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` |
+
+Restart `pnpm dev:api` after changing env values. For production use `https://<api-domain>/api/v1/auth/<provider>/callback` and set `API_PUBLIC_URL` / `WEB_URL`.

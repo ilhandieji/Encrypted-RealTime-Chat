@@ -1,5 +1,4 @@
 // Relay database schema — https://www.prisma.io/docs/orm/prisma-schema
-// Models are intentionally not defined yet; they are designed and added by the project owner.
 
 generator client {
   provider            = "prisma-client"
@@ -13,4 +12,49 @@ generator client {
 // The connection URL is not here: Prisma 7 reads it from prisma.config.ts.
 datasource db {
   provider = "postgresql"
+}
+
+// A person who can sign in. `passwordHash` is null when the user only ever signed in
+// with GitHub/Google. `email` is unique, so the same person gets one account.
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  image        String?
+  passwordHash String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  accounts     Account[]
+  sessions     Session[]
+}
+
+// Links a User to an external identity (e.g. provider "github" + the id GitHub gave us).
+model Account {
+  id                String   @id @default(cuid())
+  userId            String
+  provider          String
+  providerAccountId String
+  createdAt         DateTime @default(now())
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+// One signed-in device. The refresh token itself is never stored, only its SHA-256.
+// On every refresh the hash is replaced and the old one kept in `previousHash`, so a
+// stolen (already used) token can be recognised.
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  refreshHash  String   @unique
+  previousHash String?  @unique
+  rotatedAt    DateTime @default(now())
+  expiresAt    DateTime
+  userAgent    String? // for the future "your devices" list; we never store IP addresses
+  createdAt    DateTime @default(now())
+  lastUsedAt   DateTime @default(now())
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

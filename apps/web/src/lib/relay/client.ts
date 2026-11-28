@@ -11,8 +11,7 @@ import type {
 } from "./types"
 
 /**
- * Realtime events pushed by the server. With the real backend these arrive over
- * Socket.IO; the mock client emits the same events from timers.
+ * Realtime events pushed by the server (over Socket.IO).
  */
 export type RelayEvent =
   | { type: "message.created"; message: Message }

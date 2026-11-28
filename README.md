@@ -46,7 +46,10 @@ pnpm dev
 
 ## Documentation
 
+- [Privacy model](docs/privacy-model.md) — E2EE (MLS), what the server stores and never stores
+- [Backend roadmap](BACKEND_ROADMAP.md) — every frontend feature the API still needs, in phases
 - [Architecture](docs/architecture.md)
 - [Setup guide](docs/setup-guide.md)
+- [Backend guide](docs/backend-guide.md) — file-by-file map of the NestJS API
 - [Database design](docs/database-design.md)
 - [Deployment](docs/deployment.md)

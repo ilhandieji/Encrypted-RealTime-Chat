@@ -89,8 +89,7 @@ function AddContactForm({ onDone }: { onDone: () => void }) {
           </p>
         ) : (
           <p id="contact-username-hint" className="text-xs text-muted-foreground">
-            Demo users you can add: <span className="font-medium text-foreground">julia</span>,{" "}
-            <span className="font-medium text-foreground">ethan</span>, <span className="font-medium text-foreground">mina</span>
+            Enter their exact username.
           </p>
         )}
       </div>
