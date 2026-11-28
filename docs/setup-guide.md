@@ -6,7 +6,7 @@
 node -v        # >= 24.11
 corepack enable
 pnpm -v        # 12.15.0 (from "packageManager")
-docker compose version
+psql --version # PostgreSQL 18
 ```
 
 ## 2. Install dependencies
@@ -21,37 +21,42 @@ This installs both apps from the single root lockfile and runs `prisma generate`
 
 | File | From | Purpose |
 |---|---|---|
-| `infrastructure/.env` | `infrastructure/.env.example` | Credentials for the Docker containers |
+| `infrastructure/.env` | `infrastructure/.env.example` | DB role password (used by `host-postgres-init.sh`; also the Docker alternative) |
 | `apps/api/.env` | `apps/api/.env.example` | API runtime config (`DATABASE_URL`, `REDIS_URL`, `PORT`, `CORS_ORIGINS`) |
 | `apps/web/.env.local` | `apps/web/.env.example` | `NEXT_PUBLIC_API_URL` |
 
 Use the same password in `infrastructure/.env` (`POSTGRES_PASSWORD`) and `apps/api/.env` (`DATABASE_URL`). None of these files are committed.
 
-## 4. Start PostgreSQL and Redis
+## 4. Local services (no Docker)
 
-```bash
-pnpm infra:up      # docker compose ... up -d
-pnpm infra:logs    # follow logs (Ctrl+C to stop following)
-pnpm infra:down    # stop containers — data stays in named volumes
-```
-
-Wait until both show `(healthy)`:
-
-```bash
-docker compose -f infrastructure/docker-compose.yml --env-file infrastructure/.env ps
-```
-
-`docker compose ... down -v` also deletes the volumes, i.e. **all local data**.
-
-### Alternative: PostgreSQL installed on the host
-
-This machine also runs PostgreSQL 18 on `127.0.0.1:5432`. To create the `relay` role and database there (same credentials as `infrastructure/.env`):
+**PostgreSQL 18** on `127.0.0.1:5432` — create the `relay` role and database once (asks for your sudo password):
 
 ```bash
 bash infrastructure/host-postgres-init.sh
 ```
 
-Then switch `DATABASE_URL` in `apps/api/.env` to the commented `:5432` line.
+**Valkey** (Redis-compatible, Fedora's replacement for Redis) on `127.0.0.1:6379`. Not used by the code yet; install it now so it is ready for presence / Socket.IO:
+
+```bash
+# --disablerepo works around a broken pgdg19 repo key on this machine
+sudo dnf install --disablerepo='pgdg*' valkey
+sudo systemctl enable --now valkey
+valkey-cli ping    # → PONG
+```
+
+`REDIS_URL=redis://127.0.0.1:6379` works unchanged with Valkey.
+
+### Optional: Docker instead
+
+If you prefer containers (or cannot install the services), `infrastructure/docker-compose.yml` runs Postgres on `127.0.0.1:5433` and Redis on `:6379`. Stop the local Valkey first (same port) and change `DATABASE_URL` to port 5433.
+
+```bash
+pnpm docker:up      # docker compose ... up -d
+pnpm docker:logs    # follow logs (Ctrl+C to stop following)
+pnpm docker:down    # stop containers — data stays in named volumes
+```
+
+`docker compose ... down -v` also deletes the volumes, i.e. **all local data**.
 
 ## 5. Run the apps
 

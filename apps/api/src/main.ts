@@ -1,35 +1,23 @@
-import { type INestApplication, ValidationPipe } from '@nestjs/common';
+import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
-import type { Env } from './config/env.validation.js';
 
-const API_PREFIX = 'api/v1';
-const SWAGGER_PATH = 'api/docs';
+async function bootstrap() {
+  // Nest reads AppModule and creates every module, controller and service in it.
+  const app = await NestFactory.create(AppModule);
+  const config = app.get(ConfigService);
 
-function setupSwagger(app: INestApplication): void {
-  const document = SwaggerModule.createDocument(
-    app,
-    new DocumentBuilder().setTitle('Relay API').setVersion('1.0').build(),
-  );
-  SwaggerModule.setup(SWAGGER_PATH, app, document);
-}
+  // Every route starts with /api/v1 (for example /api/v1/health).
+  app.setGlobalPrefix('api/v1');
 
-async function bootstrap(): Promise<void> {
-  // bufferLogs: hold early logs until the pino logger is ready.
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
-  app.useLogger(app.get(Logger));
+  // CORS decides which websites may call this API from a browser.
+  const origins = config.getOrThrow<string>('CORS_ORIGINS').split(',');
+  app.enableCors({ origin: origins.map((o) => o.trim()), credentials: true });
 
-  const config = app.get<ConfigService<Env, true>>(ConfigService);
-  const origins = config
-    .get('CORS_ORIGINS', { infer: true })
-    .split(',')
-    .map((origin) => origin.trim());
-
-  app.setGlobalPrefix(API_PREFIX);
-  app.enableCors({ origin: origins, credentials: true });
+  // A pipe checks or transforms incoming data before it reaches a controller.
+  // whitelist drops unknown fields, forbidNonWhitelisted rejects them instead.
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,
@@ -37,11 +25,18 @@ async function bootstrap(): Promise<void> {
       transform: true,
     }),
   );
-  // Run onModuleDestroy / beforeApplicationShutdown hooks on SIGTERM (Railway, Docker).
-  app.enableShutdownHooks();
-  setupSwagger(app);
 
-  await app.listen(config.get('PORT', { infer: true }));
+  // On SIGTERM (Docker, Railway) Nest runs cleanup hooks such as onModuleDestroy.
+  app.enableShutdownHooks();
+
+  // Swagger builds an interactive page that lists every route at /api/docs.
+  const docs = new DocumentBuilder()
+    .setTitle('Relay API')
+    .setVersion('1.0')
+    .build();
+  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, docs));
+
+  await app.listen(config.getOrThrow<number>('PORT'));
 }
 
 await bootstrap();

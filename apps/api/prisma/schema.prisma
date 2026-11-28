@@ -10,6 +10,7 @@ generator client {
   importFileExtension = "js"
 }
 
+// The connection URL is not here: Prisma 7 reads it from prisma.config.ts.
 datasource db {
   provider = "postgresql"
 }

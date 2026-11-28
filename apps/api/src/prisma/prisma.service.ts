@@ -5,30 +5,29 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaPg } from '@prisma/adapter-pg';
-import type { Env } from '../config/env.validation.js';
 import { PrismaClient } from '../generated/prisma/client.js';
 
-// The single PrismaClient instance of the API. Prisma v7 talks to PostgreSQL
-// through a driver adapter (node-postgres `pg`) instead of a bundled engine.
+// @Injectable marks a class that Nest can create and inject into other classes
+// (a "provider"). Extending PrismaClient means later we can call things like
+// this.prisma.user.findMany() from any service.
 @Injectable()
 export class PrismaService
   extends PrismaClient
   implements OnModuleInit, OnModuleDestroy
 {
-  constructor(config: ConfigService<Env, true>) {
-    super({
-      adapter: new PrismaPg({
-        connectionString: config.get('DATABASE_URL', { infer: true }),
-      }),
-    });
+  // ConfigService is injected for us because ConfigModule is global.
+  constructor(config: ConfigService) {
+    // Prisma 7 talks to PostgreSQL through the `pg` driver adapter.
+    const connectionString = config.getOrThrow<string>('DATABASE_URL');
+    super({ adapter: new PrismaPg({ connectionString }) });
   }
 
-  async onModuleInit(): Promise<void> {
+  // Lifecycle hooks: Nest calls these when the app starts and when it shuts down.
+  async onModuleInit() {
     await this.$connect();
   }
 
-  // Called on shutdown (enableShutdownHooks) so pool connections are released cleanly.
-  async onModuleDestroy(): Promise<void> {
+  async onModuleDestroy() {
     await this.$disconnect();
   }
 }

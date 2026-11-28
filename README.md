@@ -7,7 +7,7 @@ Relay is a realtime messaging application. This repository is a **pnpm monorepo*
 | Web | [`apps/web`](apps/web) | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui | Vercel |
 | API | [`apps/api`](apps/api) | NestJS 12 (ESM), Prisma ORM 7, PostgreSQL, Swagger | Railway (Docker) |
 
-Local infrastructure (PostgreSQL 18 + Redis 8) runs in Docker Compose: [`infrastructure/`](infrastructure).
+Local dev uses **PostgreSQL 18 and Valkey (Redis-compatible) installed on your machine** — no Docker needed. A Docker Compose alternative lives in [`infrastructure/`](infrastructure).
 
 > Status: **initialization complete, no product features yet.** Messaging, auth, conversations, presence etc. are built next.
 
@@ -15,16 +15,17 @@ Local infrastructure (PostgreSQL 18 + Redis 8) runs in Docker Compose: [`infrast
 
 - Node.js `>= 24.11` (developed on 24.18)
 - pnpm `12.15.0` (`corepack enable` picks it up from `packageManager`)
-- Docker + Docker Compose v2+
+- PostgreSQL 18 and Valkey (or Redis) running locally — see [setup guide](docs/setup-guide.md)
+- Docker is optional (only for the Compose alternative and for building the API image)
 
 ## Quick start
 
 ```bash
 pnpm install
-cp infrastructure/.env.example infrastructure/.env   # set POSTGRES_PASSWORD
+cp infrastructure/.env.example infrastructure/.env   # set POSTGRES_PASSWORD (used for the DB role)
 cp apps/api/.env.example apps/api/.env               # same password in DATABASE_URL
 cp apps/web/.env.example apps/web/.env.local
-pnpm infra:up
+bash infrastructure/host-postgres-init.sh            # once: create role + database on local Postgres
 pnpm dev
 ```
 
@@ -41,7 +42,7 @@ pnpm dev
 | `pnpm lint` | ESLint (web), oxlint (api) |
 | `pnpm typecheck` | `tsc --noEmit` in every app |
 | `pnpm test` | Vitest unit tests (api) |
-| `pnpm infra:up` / `infra:down` / `infra:logs` | Docker Compose for Postgres + Redis |
+| `pnpm docker:up` / `docker:down` / `docker:logs` | Optional: Postgres + Redis in Docker Compose instead of local services |
 
 ## Documentation
 

@@ -1,32 +1,31 @@
 import type { INestApplication } from '@nestjs/common';
-import { Test, type TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import type { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 
+// An e2e test starts the real app (with the real database from .env) and sends
+// real HTTP requests to it.
 describe('Health (e2e)', () => {
   let app: INestApplication<App>;
 
   beforeAll(async () => {
-    process.env.NODE_ENV = 'test';
-    process.env.DATABASE_URL ??=
-      'postgresql://relay:relay@127.0.0.1:5433/relay';
-    const moduleFixture: TestingModule = await Test.createTestingModule({
+    const moduleRef = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
-    app = moduleFixture.createNestApplication();
-    app.setGlobalPrefix('api/v1');
+    app = moduleRef.createNestApplication();
+    app.setGlobalPrefix('api/v1'); // main.ts is not used here, so repeat it
     await app.init();
   });
 
-  it('GET /api/v1/health → 200 ok', () => {
-    return request(app.getHttpServer())
-      .get('/api/v1/health')
-      .expect(200)
-      .expect((res) => expect(res.body.status).toBe('ok'));
-  });
+  afterAll(() => app.close());
 
-  afterAll(async () => {
-    await app.close();
-  });
+  it('GET /api/v1/health is ok', () =>
+    request(app.getHttpServer()).get('/api/v1/health').expect(200));
+
+  it('GET /api/v1/health/ready reaches the database', () =>
+    request(app.getHttpServer())
+      .get('/api/v1/health/ready')
+      .expect(200)
+      .expect({ status: 'ok', database: 'up' }));
 });

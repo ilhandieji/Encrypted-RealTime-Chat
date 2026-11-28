@@ -1,57 +1,31 @@
 import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
-import {
-  IsEnum,
-  IsInt,
-  IsOptional,
-  IsString,
-  Matches,
-  Max,
-  Min,
-  validateSync,
-} from 'class-validator';
+import { IsInt, IsOptional, IsString, validateSync } from 'class-validator';
 
-export enum NodeEnv {
-  Development = 'development',
-  Production = 'production',
-  Test = 'test',
-}
-
-const MAX_PORT = 65535;
-
-// Shape of process.env the API is allowed to rely on.
-// The app refuses to boot if this does not validate (fail fast > fail at 3am).
-export class Env {
-  @IsEnum(NodeEnv)
-  NODE_ENV: NodeEnv = NodeEnv.Development;
-
-  @IsInt()
-  @Min(1)
-  @Max(MAX_PORT)
-  PORT: number = 4000;
-
-  @Matches(/^postgres(ql)?:\/\//, {
-    message: 'DATABASE_URL must be a postgres:// URL',
-  })
+// The environment variables our app needs. The decorators are the rules.
+class Env {
+  @IsString()
   DATABASE_URL: string;
 
-  // Not used by the app yet — reserved for presence / pub-sub / Socket.IO adapter.
-  @IsOptional()
-  @Matches(/^rediss?:\/\//, { message: 'REDIS_URL must be a redis:// URL' })
-  REDIS_URL?: string;
+  @IsInt()
+  PORT: number = 4000; // default used when PORT is not set
 
-  // Comma-separated list of allowed browser origins.
   @IsString()
-  CORS_ORIGINS: string = 'http://localhost:3000';
+  CORS_ORIGINS: string = 'http://localhost:3000'; // comma-separated list
+
+  @IsOptional() // not used yet, reserved for Redis later
+  @IsString()
+  REDIS_URL?: string;
 }
 
-export function validateEnv(config: Record<string, unknown>): Env {
+// ConfigModule calls this once at startup. If something is wrong we throw, so the
+// app refuses to start instead of failing later in the middle of a request.
+export function validateEnv(config: Record<string, unknown>) {
   const env = plainToInstance(Env, config, { enableImplicitConversion: true });
   const errors = validateSync(env);
-  if (errors.length > 0) {
-    const details = errors.flatMap((e) => Object.values(e.constraints ?? {}));
+  if (errors.length) {
     throw new Error(
-      `Invalid environment variables:\n- ${details.join('\n- ')}`,
+      `Invalid .env: ${errors.map((e) => e.property).join(', ')}`,
     );
   }
   return env;

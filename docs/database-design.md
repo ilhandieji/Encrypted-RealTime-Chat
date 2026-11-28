@@ -4,7 +4,7 @@
 
 ## Stack
 
-- PostgreSQL 18 (Docker image `postgres:18.7-alpine`, or the host installation)
+- PostgreSQL 18 installed on the host (default); the Docker image `postgres:18.7-alpine` is an optional alternative
 - Prisma ORM **7.10** (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) + `pg` driver
 - `prisma@latest` is already v8 — always pin `@7` when adding Prisma packages.
 
@@ -45,4 +45,4 @@ Never change the database by hand; every change goes through a migration.
 
 ## Connectivity check
 
-`GET /api/v1/health/ready` runs `SELECT 1` through `PrismaService` (via `@nestjs/terminus` `PrismaHealthIndicator`).
+`GET /api/v1/health/ready` runs `SELECT 1` through `PrismaService` (`$queryRaw`).

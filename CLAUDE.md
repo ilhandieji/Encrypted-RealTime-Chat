@@ -24,6 +24,8 @@ Configuration and tooling are fine. Product UI (messenger screens, chat componen
 - Never put secrets in `NEXT_PUBLIC_*` variables.
 - Prisma lives only in `apps/api`. Pin Prisma packages to `@7` (`prisma@latest` is v8).
 - `apps/api` is **ESM** (NestJS 12 is ESM-only, `module: nodenext`): relative imports end in `.js` in `.ts` files; use `import.meta.dirname`, not `__dirname`. Tests use Vitest (`vi.fn()`).
+- Dev default: PostgreSQL 18 (`127.0.0.1:5432`) and Valkey (`:6379`) run on the host, not in Docker. Docker Compose is an optional alternative.
+- Keep `apps/api` files small and simple. Leave short English teaching comments (what a decorator/module/provider does) because the owner is learning NestJS.
 - Global API prefix `/api/v1`; Swagger at `/api/docs`; health at `/api/v1/health` and `/api/v1/health/ready`.
 - New env vars: add to `src/config/env.validation.ts` and the matching `.env.example`, and document in `docs/deployment.md`.
 - Schema changes only via `prisma migrate dev`; never edit the database by hand. Do not create placeholder migrations.
@@ -33,8 +35,8 @@ Configuration and tooling are fine. Product UI (messenger screens, chat componen
 
 ```bash
 pnpm dev | build | lint | typecheck | test
-pnpm infra:up | infra:down | infra:logs
-pnpm --filter @relay/api run test:e2e      # needs infra running
+pnpm docker:up | docker:down | docker:logs   # OPTIONAL: Docker instead of local Postgres/Valkey
+pnpm --filter @relay/api run test:e2e      # needs local Postgres running
 pnpm --filter @relay/api run prisma:validate | prisma:generate | prisma:migrate
 ```
 

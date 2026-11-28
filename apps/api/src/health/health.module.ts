@@ -1,9 +1,7 @@
 import { Module } from '@nestjs/common';
-import { TerminusModule } from '@nestjs/terminus';
 import { HealthController } from './health.controller.js';
 
-@Module({
-  imports: [TerminusModule],
-  controllers: [HealthController],
-})
+// A small feature module that only registers its controller.
+// PrismaService comes from the global PrismaModule, so we do not import it here.
+@Module({ controllers: [HealthController] })
 export class HealthModule {}

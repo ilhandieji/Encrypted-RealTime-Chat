@@ -1,6 +1,6 @@
-# Local development infrastructure for Relay.
+# OPTIONAL alternative to the Postgres + Valkey installed on the host (the default dev setup).
+# Use it when you cannot or do not want to install them locally:  pnpm docker:up
 # Runs independently of the Next.js / NestJS dev servers.
-#   docker compose -f infrastructure/docker-compose.yml --env-file infrastructure/.env up -d
 name: relay
 
 services:
