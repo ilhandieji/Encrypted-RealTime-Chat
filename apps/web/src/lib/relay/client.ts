@@ -6,6 +6,7 @@ import type {
   Message,
   Presence,
   PresencePreference,
+  PrivacySettings,
   ProfilePatch,
   User,
 } from "./types"
@@ -20,7 +21,7 @@ export type RelayEvent =
   | { type: "chat.upserted"; chat: Chat }
   | { type: "chat.removed"; chatId: string }
   | { type: "typing"; chatId: string; userId: string; isTyping: boolean }
-  | { type: "presence"; userId: string; presence: Presence; lastSeenAt: string }
+  | { type: "presence"; userId: string; presence: Presence; lastSeenAt: string | null }
   | { type: "user.upserted"; user: User }
   | { type: "contact.upserted"; contact: Contact }
   | { type: "contact.removed"; userId: string }
@@ -65,7 +66,7 @@ export interface RelayClient {
   // profile
   updateProfile(patch: ProfilePatch): Promise<Me>
   setPresence(preference: PresencePreference): Promise<Me>
-  setReadReceipts(enabled: boolean): void
+  updatePrivacy(patch: Partial<PrivacySettings>): Promise<PrivacySettings>
 }
 
 export class RelayError extends Error {

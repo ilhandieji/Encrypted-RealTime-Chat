@@ -15,7 +15,8 @@ export interface User {
   about: string
   avatarColor: AvatarColor
   presence: Presence
-  lastSeenAt: string // ISO date
+  /** ISO date, or null when hidden by the user's privacy settings. */
+  lastSeenAt: string | null
   joinedAt: string
 }
 
@@ -77,8 +78,18 @@ export interface Message {
   system?: boolean
 }
 
+export type Audience = "everyone" | "contacts" | "nobody"
+
+/** Stored on the server: other people's apps must respect them. */
+export interface PrivacySettings {
+  readReceipts: boolean
+  lastSeen: Audience
+  contactRequests: "everyone" | "nobody"
+}
+
 export interface Bootstrap {
   me: Me
+  privacy: PrivacySettings
   users: User[]
   contacts: Contact[]
   chats: Chat[]

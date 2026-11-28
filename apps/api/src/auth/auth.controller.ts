@@ -20,7 +20,7 @@ import type { Request, Response } from 'express';
 import { AccessTokenGuard, type AuthUser } from './access-token.guard.js';
 import { AuthCookies } from './auth-cookies.js';
 import { OAUTH_COOKIE, REFRESH_COOKIE } from './auth.constants.js';
-import { AuthService, type PublicUser } from './auth.service.js';
+import { AuthService, type SignedInUser } from './auth.service.js';
 import { CurrentUser } from './current-user.decorator.js';
 import { LoginDto } from './dto/login.dto.js';
 import { RegisterDto } from './dto/register.dto.js';
@@ -52,7 +52,7 @@ export class AuthController {
   ) {}
 
   // Creates a session for this device and writes the cookies.
-  private async signIn(req: Request, res: Response, user: PublicUser) {
+  private async signIn(req: Request, res: Response, user: SignedInUser) {
     const session = await this.sessions.create(user.id, meta(req));
     const access = await this.tokens.signAccess({
       sub: user.id,

@@ -17,7 +17,9 @@ export const ACCENT_PRESETS = [
 export type AccentPresetId = (typeof ACCENT_PRESETS)[number]["id"];
 export type AccentId = AccentPresetId | "custom";
 export type TextSize = "sm" | "md" | "lg";
-export type Audience = "everyone" | "contacts" | "nobody";
+import type { Audience, PrivacySettings } from "@/lib/relay/types";
+
+export type { Audience };
 
 export interface SettingsState {
   accent: { id: AccentId; hue: number; chroma: number };
@@ -30,11 +32,8 @@ export interface SettingsState {
     groups: boolean;
     desktop: boolean;
   };
-  privacy: {
-    lastSeen: Audience;
-    readReceipts: boolean;
-    contactRequests: "everyone" | "nobody";
-  };
+  /** A local copy of the server settings (the API is the source of truth). */
+  privacy: PrivacySettings;
 }
 
 interface SettingsActions {

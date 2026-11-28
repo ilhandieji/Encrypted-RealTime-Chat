@@ -3,6 +3,7 @@
 import { create } from "zustand"
 import { getRelayClient, type RelayClient, type RelayEvent } from "@/lib/relay"
 import type { Chat, Contact, Me, Message, User } from "@/lib/relay/types"
+import { useSettingsStore } from "@/stores/settings-store"
 
 interface RelayState {
   status: "idle" | "loading" | "ready" | "error"
@@ -22,10 +23,13 @@ interface RelayState {
 type Forwarded = Pick<
   RelayClient,
   | "editMessage" | "deleteMessage" | "toggleReaction" | "markUnread" | "sendContactRequest" | "respondToRequest"
-  | "removeContact" | "blockUser" | "unblockUser" | "updateProfile" | "setPresence"
+  | "removeContact" | "blockUser" | "unblockUser"
 >
 
 interface RelayActions extends Forwarded {
+  updateProfile: RelayClient["updateProfile"]
+  setPresence: RelayClient["setPresence"]
+  updatePrivacy: RelayClient["updatePrivacy"]
   init(): () => void
   setActiveChat(chatId: string | null): void
   setDraft(chatId: string, text: string): void
@@ -135,6 +139,7 @@ export const useRelayStore = create<RelayStore>()((set, get) => {
           .then((data) => {
             const messages: Record<string, Message[]> = {}
             for (const message of sortByTime(data.messages)) (messages[message.chatId] ??= []).push(message)
+            useSettingsStore.getState().setPrivacy(data.privacy)
             set({
               status: "ready",
               me: data.me,
@@ -216,8 +221,23 @@ export const useRelayStore = create<RelayStore>()((set, get) => {
     removeContact: (userId) => client().removeContact(userId),
     blockUser: (userId) => client().blockUser(userId),
     unblockUser: (userId) => client().unblockUser(userId),
-    updateProfile: (patch) => client().updateProfile(patch),
-    setPresence: (preference) => client().setPresence(preference),
+    // These return the saved profile; apply it here too, so the UI updates even
+    // before realtime events exist.
+    async updateProfile(patch) {
+      const me = await client().updateProfile(patch)
+      apply({ type: "me.updated", me })
+      return me
+    },
+    async setPresence(preference) {
+      const me = await client().setPresence(preference)
+      apply({ type: "me.updated", me })
+      return me
+    },
+    async updatePrivacy(patch) {
+      const privacy = await client().updatePrivacy(patch)
+      useSettingsStore.getState().setPrivacy(privacy)
+      return privacy
+    },
   }
 })
 

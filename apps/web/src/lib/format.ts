@@ -30,7 +30,8 @@ export function formatDayLabel(iso: string) {
   return format(date, isThisYear(date) ? "EEEE, MMMM d" : "MMMM d, yyyy")
 }
 
-export function formatLastSeen(iso: string, now = Date.now()) {
+export function formatLastSeen(iso: string | null, now = Date.now()) {
+  if (!iso) return "last seen recently"
   const date = new Date(iso)
   const minutes = differenceInMinutes(now, date)
   if (minutes < 1) return "last seen just now"

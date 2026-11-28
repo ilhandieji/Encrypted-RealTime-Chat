@@ -5,13 +5,11 @@ import { ThemeProvider } from "next-themes"
 import { Toaster } from "@/components/ui/toast"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { useSettingsStore } from "@/stores/settings-store"
-import { getRelayClient } from "@/lib/relay"
 
 /** Keeps <html> in sync with the saved accent color and message text size. */
 function SettingsSync() {
   const accent = useSettingsStore((s) => s.accent)
   const textSize = useSettingsStore((s) => s.textSize)
-  const readReceipts = useSettingsStore((s) => s.privacy.readReceipts)
 
   useEffect(() => {
     const root = document.documentElement
@@ -22,11 +20,6 @@ function SettingsSync() {
   useEffect(() => {
     document.documentElement.dataset.textSize = textSize
   }, [textSize])
-
-  // Privacy setting that the backend needs to know about.
-  useEffect(() => {
-    getRelayClient().setReadReceipts(readReceipts)
-  }, [readReceipts])
 
   return null
 }

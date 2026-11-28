@@ -10,7 +10,6 @@ export interface OAuthProfile {
   email: string;
   emailVerified: boolean;
   name?: string;
-  image?: string;
 }
 
 export interface OAuthProvider {
@@ -46,14 +45,12 @@ const google: OAuthProvider = {
       email: string;
       email_verified?: boolean;
       name?: string;
-      picture?: string;
     }>('https://openidconnect.googleapis.com/v1/userinfo', accessToken);
     return {
       providerAccountId: user.sub,
       email: user.email,
       emailVerified: user.email_verified === true,
       name: user.name,
-      image: user.picture,
     };
   },
 };
@@ -69,7 +66,6 @@ const github: OAuthProvider = {
       id: number;
       login: string;
       name: string | null;
-      avatar_url: string;
     }>('https://api.github.com/user', accessToken);
     // The profile email may be hidden, so ask for the list and take a verified one.
     const emails = await getJson<
@@ -84,7 +80,6 @@ const github: OAuthProvider = {
       email: email.email,
       emailVerified: true,
       name: user.name ?? user.login,
-      image: user.avatar_url,
     };
   },
 };

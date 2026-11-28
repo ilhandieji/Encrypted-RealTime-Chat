@@ -3,7 +3,22 @@ import { AuthService } from './auth.service.js';
 import { hashPassword } from './password.js';
 
 // A unit test checks one class alone. We pass a fake Prisma (vi.fn) instead of a database.
-const user = { id: 'u1', email: 'sara@example.com', name: 'Sara', image: null };
+const user = {
+  id: 'u1',
+  email: 'sara@example.com',
+  username: 'sara',
+  displayName: 'Sara',
+  about: '',
+  avatarColor: 'rose',
+  passwordHash: null as string | null,
+  presencePreference: 'online',
+  lastSeenAt: null,
+  readReceipts: true,
+  lastSeenVisibility: 'everyone',
+  contactRequestsFrom: 'everyone',
+  createdAt: new Date('2026-01-01T00:00:00Z'),
+  updatedAt: new Date('2026-01-01T00:00:00Z'),
+};
 
 function setup() {
   const prisma = {
@@ -21,7 +36,7 @@ describe('AuthService', () => {
       service.register({
         email: 'Sara@Example.com',
         password: 'password1',
-        name: 'S',
+        displayName: 'S',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(prisma.user.findUnique).toHaveBeenCalledWith({
@@ -29,15 +44,18 @@ describe('AuthService', () => {
     });
   });
 
-  it('login returns the user without passwordHash', async () => {
+  it('login returns the own profile without passwordHash', async () => {
     const { prisma, service } = setup();
     prisma.user.findUnique.mockResolvedValue({
       ...user,
       passwordHash: await hashPassword('password1'),
     });
-    expect(
-      await service.login({ email: user.email, password: 'password1' }),
-    ).toEqual(user);
+    const me = await service.login({
+      email: user.email,
+      password: 'password1',
+    });
+    expect(me).toMatchObject({ id: 'u1', email: user.email, username: 'sara' });
+    expect(me).not.toHaveProperty('passwordHash');
   });
 
   it('login fails the same way for a wrong password and an unknown email', async () => {

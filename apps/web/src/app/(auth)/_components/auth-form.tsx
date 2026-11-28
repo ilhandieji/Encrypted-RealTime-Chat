@@ -52,7 +52,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
     setError(null)
     try {
       // The API answers with httpOnly cookies; this code never sees a token.
-      const body = mode === "register" ? { name, email, password } : { email, password }
+      const body = mode === "register" ? { displayName: name, email, password } : { email, password }
       await apiFetch(`/auth/${mode}`, { method: "POST", json: body })
       router.replace(callbackUrl)
       router.refresh()
@@ -88,7 +88,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
         {mode === "register" && (
           <div className="space-y-1.5">
             <Label htmlFor="name">Name</Label>
-            <Input id="name" autoComplete="name" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} />
+            <Input id="name" autoComplete="name" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
           </div>
         )}
         <div className="space-y-1.5">

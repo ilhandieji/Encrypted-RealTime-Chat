@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsString, MaxLength, MinLength } from 'class-validator';
+import { DISPLAY_NAME_MAX } from '../../users/users.constants.js';
 
 // A DTO describes the request body. The decorators are the validation rules
 // (checked by the global ValidationPipe) and @ApiProperty feeds Swagger.
@@ -14,9 +15,9 @@ export class RegisterDto {
   @MaxLength(128)
   password: string;
 
-  @ApiProperty({ example: 'Sara Kim' })
+  @ApiProperty({ example: 'Sara Kim', maxLength: DISPLAY_NAME_MAX })
   @IsString()
   @MinLength(1)
-  @MaxLength(80)
-  name: string;
+  @MaxLength(DISPLAY_NAME_MAX)
+  displayName: string;
 }

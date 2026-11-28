@@ -33,7 +33,7 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 
 | Method | Runs | Backend part | Phase | Status |
 |---|---|---|---|---|
-| `bootstrap` | server + client | `GET /me/bootstrap`: me, contacts, related users, conversations, my devices. History comes from local storage | 1 → 4 | ⏳ |
+| `bootstrap` | server + client | `GET /me/bootstrap`: me, privacy, contacts, related users, conversations, my devices. History comes from local storage | 1 ✅ → 4 | ⏳ |
 | `subscribe` | server | Socket.IO: "envelopes waiting", presence, contact and conversation changes | 5 | ⏳ |
 | `sendMessage` | E2EE | encrypt locally → `POST /conversations/:id/messages` (fan-out to every member device) | 4 | ⏳ |
 | `editMessage` | E2EE | encrypted "edit" control message; only the author's devices accept it | 4 | ⏳ |
@@ -51,9 +51,9 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 | `removeContact` | server | `DELETE /contacts/:userId` | 2 | ⏳ |
 | `blockUser` | server | `POST /blocks/:userId` | 2 | ⏳ |
 | `unblockUser` | server | `DELETE /blocks/:userId` | 2 | ⏳ |
-| `updateProfile` | server | `PATCH /me` | 1 | ⏳ |
-| `setPresence` | server | `PATCH /me/presence` | 1 | ⏳ |
-| `setReadReceipts` | server | `PATCH /me/privacy` (the setting itself; receipts are E2EE) | 1 | ⏳ |
+| `updateProfile` | server | `PATCH /me` | 1 | ✅ |
+| `setPresence` | server | `PATCH /me/presence` | 1 | ✅ |
+| `updatePrivacy` (was `setReadReceipts`) | server | `PATCH /me/privacy`: read receipts, last seen, contact requests (the receipts themselves are E2EE) | 1 | ✅ |
 
 ### Realtime events delivered to the store (11)
 
@@ -76,8 +76,8 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 | UI feature | Where in `apps/web` | Runs | Phase |
 |---|---|---|---|
 | Sign up, sign in, sign out, Google, GitHub | `(auth)/*`, `stores/auth-store.ts` | server | ✅ 0 |
-| Privacy: who sees last seen, who may send requests | `settings/privacy` (today only local) | server | 1 |
-| Find a user by username | `add-contact-dialog.tsx` | server (no email in the result) | 1 |
+| Privacy: who sees last seen, who may send requests | `settings/privacy` | server | ✅ 1 |
+| Find a user by username | `add-contact-dialog.tsx` | server (no email in the result) | ✅ 1 (API; the dialog uses it in Phase 2) |
 | Group info: members, owner | `chat-info-sheet.tsx` | server (membership) + client (names) | 4 |
 | Message history, older messages | `message-list.tsx` | client (IndexedDB) | 4 |
 | Search "chats and messages" | `chat-list.tsx` | client | 6 |
@@ -97,7 +97,7 @@ Settings that stay on the device by design: theme, accent, text size, wallpaper,
 You add it phase by phase in `apps/api/prisma/schema.prisma` (`pnpm --filter @relay/api run prisma:migrate --name <change>`). There is **no `Message` or `Reaction` table**: messages exist on the server only as envelopes in transit.
 
 **`User`** (extend)
-- `username` `@unique` (3–32, `[a-z0-9._]`, generated on sign-up, editable), `displayName` (rename `name`), `about` (≤ 140), `avatarColor` (enum).
+- ✅ `username` `@unique` (3–20, `[a-z0-9._]`, generated on sign-up, editable), `displayName` (renamed from `name`), `about` (≤ 140), `avatarColor` (enum). The provider avatar URL (`image`) was dropped.
 - `presencePreference` (online, away, dnd, invisible), `lastSeenAt`.
 - Privacy: `readReceipts` (bool), `lastSeenVisibility` (everyone, contacts, nobody), `contactRequestsFrom` (everyone, nobody).
 - `email` is only ever returned to its owner.
@@ -130,17 +130,19 @@ You add it phase by phase in `apps/api/prisma/schema.prisma` (`pnpm --filter @re
 
 `User`, `Account`, `Session`; `/auth/register|login|refresh|logout|logout-all|me|providers`, Google and GitHub OAuth; httpOnly cookies, rotating refresh tokens, `OriginGuard`, rate limits; `AccessTokenGuard`, `@CurrentUser()`, `TokenService`. Sessions store the browser name but **no IP address**. See `docs/architecture.md`.
 
-### Phase 1 — Profile and privacy settings ⏳ (server)
+### Phase 1 — Profile and privacy settings ✅ (server)
 
 | Endpoint | Rules |
 |---|---|
-| `GET /me`, `PATCH /me` | username format + unique (409), displayName 1–60, about ≤ 140 |
+| `GET /me`, `PATCH /me` | username format + unique (409), displayName 1–40, about ≤ 140 |
 | `PATCH /me/presence` | enum only |
 | `GET /me/privacy`, `PATCH /me/privacy` | `readReceipts`, `lastSeen`, `contactRequests` |
 | `GET /users/:username` | returns only `id`, `username`, `displayName`, `avatarColor` (about and presence only to contacts); 404 if blocked either way |
 | `GET /me/bootstrap` | `me` + empty lists (grows later) |
 
-Frontend: `bootstrap`, `updateProfile`, `setPresence`, `setReadReceipts`; privacy settings read and write the API.
+Frontend: `bootstrap`, `updateProfile`, `setPresence`, `updatePrivacy`; privacy settings read and write the API (the local store is only a cache).
+Done in: `apps/api/src/users/*`, migration `profile_and_privacy`; web `lib/relay/api-client.ts`, `stores/relay-store.ts`, `settings/_components/privacy-settings.tsx`.
+Until Phase 2, every looked-up user is a stranger (no bio, no presence). Real online/offline comes with sockets in Phase 5.
 Nest ideas: a new `UsersModule`, `PartialType`, `P2002` → 409, a migration that renames a column.
 
 ### Phase 2 — Contacts ⏳ (server)

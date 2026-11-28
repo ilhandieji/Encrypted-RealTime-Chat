@@ -1,43 +1,59 @@
+import { ApiError, apiFetch } from "@/lib/api"
 import { env } from "@/lib/env"
 import { RelayError, type RelayClient } from "./client"
+import type { Bootstrap, Me, PresencePreference, PrivacySettings, ProfilePatch } from "./types"
 
-// Every call that has no API endpoint yet fails the same way. The store turns a failed
-// bootstrap into the "Couldn't connect" screen (see components/relay/require-ready.tsx).
+const CODES: Record<number, RelayError["code"]> = { 400: "VALIDATION", 403: "FORBIDDEN", 404: "NOT_FOUND", 409: "CONFLICT" }
+
+/** Calls the API and turns its errors into RelayError, whose message the UI shows. */
+async function call<T>(path: string, init?: Parameters<typeof apiFetch>[1]): Promise<T> {
+  try {
+    return await apiFetch<T>(path, init)
+  } catch (error) {
+    if (error instanceof ApiError && CODES[error.status]) throw new RelayError(CODES[error.status]!, error.message)
+    throw error
+  }
+}
+
+// Every call that has no API endpoint yet fails the same way (see BACKEND_ROADMAP.md).
 const notImplemented = (name: string) => () =>
   Promise.reject(new RelayError("NOT_FOUND", `${name}: not implemented yet (API ${env.apiUrl})`))
 
 /**
- * Talks to the NestJS API. Today it is a stub: implement each method with `fetch`
- * against `env.apiUrl` (and Socket.IO for `subscribe`) as the endpoints are built.
+ * Talks to the NestJS API with `apiFetch` (httpOnly cookies, automatic refresh).
+ * Methods are filled in phase by phase, following BACKEND_ROADMAP.md.
  */
 export class ApiRelayClient implements RelayClient {
-  readonly baseUrl = env.apiUrl
+  // Phase 1 — profile and privacy
+  bootstrap = () => call<Bootstrap>("/me/bootstrap")
+  updateProfile = (patch: ProfilePatch) => call<Me>("/me", { method: "PATCH", json: patch })
+  setPresence = (preference: PresencePreference) => call<Me>("/me/presence", { method: "PATCH", json: { preference } })
+  updatePrivacy = (patch: Partial<PrivacySettings>) => call<PrivacySettings>("/me/privacy", { method: "PATCH", json: patch })
 
-  bootstrap = notImplemented("bootstrap")
+  // Phase 5 — realtime
   subscribe() {
     return () => {}
   }
+  setTyping() {}
 
+  // Phase 4 — encrypted conversations
   sendMessage = notImplemented("sendMessage")
   editMessage = notImplemented("editMessage")
   deleteMessage = notImplemented("deleteMessage")
   toggleReaction = notImplemented("toggleReaction")
   markRead = notImplemented("markRead")
-  setTyping() {}
-
   openDirectChat = notImplemented("openDirectChat")
   createGroup = notImplemented("createGroup")
-  updateChatFlags = notImplemented("updateChatFlags")
-  markUnread = notImplemented("markUnread")
   leaveOrDeleteChat = notImplemented("leaveOrDeleteChat")
 
+  // Phase 6 — stored on the device
+  updateChatFlags = notImplemented("updateChatFlags")
+  markUnread = notImplemented("markUnread")
+
+  // Phase 2 — contacts
   sendContactRequest = notImplemented("sendContactRequest")
   respondToRequest = notImplemented("respondToRequest")
   removeContact = notImplemented("removeContact")
   blockUser = notImplemented("blockUser")
   unblockUser = notImplemented("unblockUser")
-
-  updateProfile = notImplemented("updateProfile")
-  setPresence = notImplemented("setPresence")
-  setReadReceipts() {}
 }

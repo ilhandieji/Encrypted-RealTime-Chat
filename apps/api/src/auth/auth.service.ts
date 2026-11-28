@@ -4,35 +4,30 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { randomInt } from 'node:crypto';
+import { AvatarColor } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { toMe } from '../users/user-views.js';
+import { generateUsername } from '../users/username.js';
 import type { LoginDto } from './dto/login.dto.js';
 import type { RegisterDto } from './dto/register.dto.js';
 import type { OAuthProfile } from './oauth/oauth-providers.js';
 import { hashPassword, verifyPassword } from './password.js';
 
-// What we return to the web app. Never include passwordHash.
-export interface PublicUser {
-  id: string;
-  email: string;
-  name: string;
-  image: string | null;
-}
-
-const toPublicUser = (user: PublicUser): PublicUser => ({
-  id: user.id,
-  email: user.email,
-  name: user.name,
-  image: user.image,
-});
+// What the auth routes return: the signed-in user's own profile (never passwordHash).
+export type SignedInUser = ReturnType<typeof toMe>;
 
 const normalizeEmail = (email: string) => email.trim().toLowerCase();
+
+const COLORS = Object.values(AvatarColor);
+const randomColor = () => COLORS[randomInt(COLORS.length)];
 
 @Injectable()
 export class AuthService {
   // PrismaModule is global, so PrismaService can be injected here without importing it.
   constructor(private readonly prisma: PrismaService) {}
 
-  async register(dto: RegisterDto): Promise<PublicUser> {
+  async register(dto: RegisterDto): Promise<SignedInUser> {
     const email = normalizeEmail(dto.email);
     if (await this.prisma.user.findUnique({ where: { email } })) {
       throw new ConflictException('This email is already registered');
@@ -40,14 +35,16 @@ export class AuthService {
     const user = await this.prisma.user.create({
       data: {
         email,
-        name: dto.name.trim(),
+        username: await generateUsername(this.prisma, email),
+        displayName: dto.displayName.trim(),
+        avatarColor: randomColor(),
         passwordHash: await hashPassword(dto.password),
       },
     });
-    return toPublicUser(user);
+    return toMe(user);
   }
 
-  async login(dto: LoginDto): Promise<PublicUser> {
+  async login(dto: LoginDto): Promise<SignedInUser> {
     const user = await this.prisma.user.findUnique({
       where: { email: normalizeEmail(dto.email) },
     });
@@ -59,18 +56,18 @@ export class AuthService {
     if (!user || !ok) {
       throw new UnauthorizedException('Invalid email or password');
     }
-    return toPublicUser(user);
+    return toMe(user);
   }
 
-  async findById(id: string): Promise<PublicUser> {
+  async findById(id: string): Promise<SignedInUser> {
     const user = await this.prisma.user.findUnique({ where: { id } });
     if (!user) throw new NotFoundException('User not found');
-    return toPublicUser(user);
+    return toMe(user);
   }
 
   // Called after GitHub/Google confirmed who the person is. Returns our own user,
   // creating it (and linking the provider account) on first sign-in.
-  async oauth(dto: OAuthProfile & { provider: string }): Promise<PublicUser> {
+  async oauth(dto: OAuthProfile & { provider: string }): Promise<SignedInUser> {
     const existing = await this.prisma.account.findUnique({
       where: {
         provider_providerAccountId: {
@@ -80,7 +77,7 @@ export class AuthService {
       },
       include: { user: true },
     });
-    if (existing) return toPublicUser(existing.user);
+    if (existing) return toMe(existing.user);
 
     const email = normalizeEmail(dto.email);
     const sameEmail = await this.prisma.user.findUnique({ where: { email } });
@@ -102,11 +99,12 @@ export class AuthService {
       : await this.prisma.user.create({
           data: {
             email,
-            name: dto.name?.trim() || email.split('@')[0],
-            image: dto.image,
+            username: await generateUsername(this.prisma, email),
+            displayName: dto.name?.trim().slice(0, 40) || email.split('@')[0],
+            avatarColor: randomColor(),
             accounts: { create: account },
           },
         });
-    return toPublicUser(user);
+    return toMe(user);
   }
 }

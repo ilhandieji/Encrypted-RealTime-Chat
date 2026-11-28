@@ -12,7 +12,7 @@ let counter = 0;
 const newUser = () => ({
   email: `${PREFIX}${++counter}@example.com`,
   password: 'password1',
-  name: 'Sara',
+  displayName: 'Sara',
 });
 
 // Reads one cookie value from a response's Set-Cookie headers.
@@ -130,7 +130,7 @@ describe('Auth (e2e)', () => {
   it('rejects an invalid body and unknown fields', async () => {
     await agent()
       .post('/api/v1/auth/register')
-      .send({ email: 'nope', password: 'short', name: '' })
+      .send({ email: 'nope', password: 'short', displayName: '' })
       .expect(400);
     await agent()
       .post('/api/v1/auth/login')

@@ -6,8 +6,8 @@ import { ApiError, apiFetch } from "@/lib/api"
 export interface AuthUser {
   id: string
   email: string
-  name: string
-  image: string | null
+  username: string
+  displayName: string
 }
 
 interface AuthStore {

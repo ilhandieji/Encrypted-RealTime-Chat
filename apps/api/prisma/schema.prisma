@@ -15,17 +15,54 @@ datasource db {
 }
 
 // A person who can sign in. `passwordHash` is null when the user only ever signed in
-// with GitHub/Google. `email` is unique, so the same person gets one account.
+// with GitHub/Google. `email` is unique and private: the API returns it only to its owner.
 model User {
-  id           String    @id @default(cuid())
-  email        String    @unique
-  name         String
-  image        String?
-  passwordHash String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  accounts     Account[]
-  sessions     Session[]
+  id                  String             @id @default(cuid())
+  email               String             @unique
+  username            String             @unique // public handle, 3-20 chars [a-z0-9_.]
+  displayName         String
+  about               String             @default("")
+  avatarColor         AvatarColor        @default(orange)
+  passwordHash        String?
+  presencePreference  PresencePreference @default(online)
+  lastSeenAt          DateTime?
+  // Privacy settings (the user decides who sees what).
+  readReceipts        Boolean            @default(true)
+  lastSeenVisibility  Audience           @default(everyone)
+  contactRequestsFrom RequestPolicy      @default(everyone)
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @updatedAt
+  accounts            Account[]
+  sessions            Session[]
+}
+
+enum AvatarColor {
+  orange
+  rose
+  violet
+  blue
+  teal
+  green
+  slate
+}
+
+// What the user chooses; "invisible" is shown to others as offline.
+enum PresencePreference {
+  online
+  away
+  dnd
+  invisible
+}
+
+enum Audience {
+  everyone
+  contacts
+  nobody
+}
+
+enum RequestPolicy {
+  everyone
+  nobody
 }
 
 // Links a User to an external identity (e.g. provider "github" + the id GitHub gave us).
