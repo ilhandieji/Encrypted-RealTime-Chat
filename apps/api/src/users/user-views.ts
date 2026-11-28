@@ -1,4 +1,5 @@
 import type { User } from '../generated/prisma/client.js';
+import type { ContactStatus } from '../generated/prisma/enums.js';
 
 // The JSON shapes the web app expects (apps/web/src/lib/relay/types.ts).
 // Mapping in one place means a new column is never sent to the browser by accident.
@@ -42,4 +43,32 @@ export const toPrivacy = (user: User) => ({
   readReceipts: user.readReceipts,
   lastSeen: user.lastSeenVisibility,
   contactRequests: user.contactRequestsFrom,
+});
+
+/**
+ * Another user as seen by someone with relationship `status` to them.
+ * Only friends see the bio and presence; last seen is hidden when the owner chose "nobody".
+ */
+export const toUserFor = (user: User, status: ContactStatus | null) => {
+  if (status !== 'friend') return toPublicUser(user);
+  return {
+    ...toPublicUser(user),
+    about: user.about,
+    presence: presenceOf(user),
+    lastSeenAt:
+      user.lastSeenVisibility === 'nobody'
+        ? null
+        : (user.lastSeenAt?.toISOString() ?? null),
+  };
+};
+
+/** One relationship row as the web app expects it (`Contact` in types.ts). */
+export const toContact = (row: {
+  userId: string;
+  status: ContactStatus;
+  since: Date;
+}) => ({
+  userId: row.userId,
+  status: row.status,
+  since: row.since.toISOString(),
 });

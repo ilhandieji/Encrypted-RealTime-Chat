@@ -33,7 +33,7 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 
 | Method | Runs | Backend part | Phase | Status |
 |---|---|---|---|---|
-| `bootstrap` | server + client | `GET /me/bootstrap`: me, privacy, contacts, related users, conversations, my devices. History comes from local storage | 1 ✅ → 4 | ⏳ |
+| `bootstrap` | server + client | `GET /me/bootstrap`: me, privacy, contacts, related users, conversations, my devices. History comes from local storage | 1 ✅, 2 ✅ → 4 | ⏳ |
 | `subscribe` | server | Socket.IO: "envelopes waiting", presence, contact and conversation changes | 5 | ⏳ |
 | `sendMessage` | E2EE | encrypt locally → `POST /conversations/:id/messages` (fan-out to every member device) | 4 | ⏳ |
 | `editMessage` | E2EE | encrypted "edit" control message; only the author's devices accept it | 4 | ⏳ |
@@ -46,11 +46,11 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 | `updateChatFlags` | client | pinned / muted / archived are stored on the device | 6 | ⏳ |
 | `markUnread` | client | stored on the device | 6 | ⏳ |
 | `leaveOrDeleteChat` | server + E2EE | group: MLS commit removing my devices + `DELETE /conversations/:id/members/me`; direct: hide locally | 4 | ⏳ |
-| `sendContactRequest` | server | `POST /contacts/requests` | 2 | ⏳ |
-| `respondToRequest` | server | `POST /contacts/requests/:userId/accept` or `/decline` | 2 | ⏳ |
-| `removeContact` | server | `DELETE /contacts/:userId` | 2 | ⏳ |
-| `blockUser` | server | `POST /blocks/:userId` | 2 | ⏳ |
-| `unblockUser` | server | `DELETE /blocks/:userId` | 2 | ⏳ |
+| `sendContactRequest` | server | `POST /contacts/requests` | 2 | ✅ |
+| `respondToRequest` | server | `POST /contacts/requests/:userId/accept` or `/decline` | 2 | ✅ |
+| `removeContact` | server | `DELETE /contacts/:userId` | 2 | ✅ |
+| `blockUser` | server | `POST /blocks/:userId` | 2 | ✅ |
+| `unblockUser` | server | `DELETE /blocks/:userId` | 2 | ✅ |
 | `updateProfile` | server | `PATCH /me` | 1 | ✅ |
 | `setPresence` | server | `PATCH /me/presence` | 1 | ✅ |
 | `updatePrivacy` (was `setReadReceipts`) | server | `PATCH /me/privacy`: read receipts, last seen, contact requests (the receipts themselves are E2EE) | 1 | ✅ |
@@ -77,7 +77,7 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 |---|---|---|---|
 | Sign up, sign in, sign out, Google, GitHub | `(auth)/*`, `stores/auth-store.ts` | server | ✅ 0 |
 | Privacy: who sees last seen, who may send requests | `settings/privacy` | server | ✅ 1 |
-| Find a user by username | `add-contact-dialog.tsx` | server (no email in the result) | ✅ 1 (API; the dialog uses it in Phase 2) |
+| Find a user by username | `add-contact-dialog.tsx` | server (no email in the result; blocked users look unknown) | ✅ 1–2 |
 | Group info: members, owner | `chat-info-sheet.tsx` | server (membership) + client (names) | 4 |
 | Message history, older messages | `message-list.tsx` | client (IndexedDB) | 4 |
 | Search "chats and messages" | `chat-list.tsx` | client | 6 |
@@ -109,7 +109,7 @@ You add it phase by phase in `apps/api/prisma/schema.prisma` (`pnpm --filter @re
 **`KeyPackage`**
 - `deviceId`, `data` (`Bytes`), `lastResort` (bool), `createdAt`. One-time packages are deleted when claimed; the last-resort one is reused when the pool is empty.
 
-**`Contact`** — one row per side: `ownerId`, `userId`, `status` (friend, incoming, outgoing, blocked), `since`; `@@id([ownerId, userId])`; both sides changed in one `$transaction`.
+**`Contact`** ✅ — one row per side: `ownerId`, `userId`, `status` (friend, incoming, outgoing, blocked), `since`; `@@id([ownerId, userId])`; both sides changed in one `$transaction`.
 
 **`Conversation`**
 - `kind` (direct, group), `groupId` (MLS group id, `@unique`), `epoch` (BigInt, last accepted commit), `ownerId?`, `directKey?` `@unique` (sorted user-id pair), `createdAt`.
@@ -145,7 +145,7 @@ Done in: `apps/api/src/users/*`, migration `profile_and_privacy`; web `lib/relay
 Until Phase 2, every looked-up user is a stranger (no bio, no presence). Real online/offline comes with sockets in Phase 5.
 Nest ideas: a new `UsersModule`, `PartialType`, `P2002` → 409, a migration that renames a column.
 
-### Phase 2 — Contacts ⏳ (server)
+### Phase 2 — Contacts ✅ (server)
 
 | Endpoint | Rules |
 |---|---|
@@ -157,6 +157,8 @@ Nest ideas: a new `UsersModule`, `PartialType`, `P2002` → 409, a migration tha
 
 The contact graph is metadata the server knows (see the privacy model).
 Nest ideas: `$transaction`, services using services.
+Done in: `apps/api/src/contacts/*` (`ContactsService`, `ContactsController`, `BlocksController`), migration `contacts`; `UsersService` uses `ContactsService` for block checks, friend-only profile fields and the bootstrap. Web: contact methods in `lib/relay/api-client.ts`; until sockets exist the client emits `user.upserted` / `contact.upserted` / `contact.removed` itself after each call, so the store works the same way it will in Phase 5.
+Not yet: the other side sees a change only after reloading (push comes in Phase 5); blocking does not hide conversations yet (they arrive in Phase 4).
 
 ### Phase 3 — Devices and key directory ⏳ (server + web crypto)
 

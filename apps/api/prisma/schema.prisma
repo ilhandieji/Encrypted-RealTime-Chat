@@ -34,6 +34,8 @@ model User {
   updatedAt           DateTime           @updatedAt
   accounts            Account[]
   sessions            Session[]
+  contacts            Contact[]          @relation("ContactOwner")
+  contactOf           Contact[]          @relation("ContactUser")
 }
 
 enum AvatarColor {
@@ -94,4 +96,26 @@ model Session {
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// A relationship as seen by ONE side (`owner`). Every relationship has two rows:
+// a request is "outgoing" for the sender and "incoming" for the receiver; after
+// accepting both are "friend". Blocking is one-sided: only the blocker keeps a row.
+model Contact {
+  ownerId String
+  userId  String
+  status  ContactStatus
+  since   DateTime      @default(now())
+  owner   User          @relation("ContactOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  user    User          @relation("ContactUser", fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([ownerId, userId])
+  @@index([userId])
+}
+
+enum ContactStatus {
+  friend
+  incoming
+  outgoing
+  blocked
 }

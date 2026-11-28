@@ -20,9 +20,16 @@ const user = {
   updatedAt: new Date('2026-01-01T00:00:00Z'),
 };
 
-function setup() {
+function setup(blocked = false) {
   const prisma = { user: { findUnique: vi.fn(), update: vi.fn() } };
-  return { prisma, users: new UsersService(prisma as never) };
+  const contacts = {
+    isBlockedEitherWay: vi.fn().mockResolvedValue(blocked),
+    rows: vi.fn().mockResolvedValue({ mine: null, theirs: null }),
+  };
+  return {
+    prisma,
+    users: new UsersService(prisma as never, contacts as never),
+  };
 }
 
 describe('UsersService', () => {
@@ -53,7 +60,7 @@ describe('UsersService', () => {
   it('a looked-up user has no email, bio or presence', async () => {
     const { prisma, users } = setup();
     prisma.user.findUnique.mockResolvedValue(user);
-    const found = await users.findByUsername('SARA');
+    const found = await users.findByUsername('me', 'SARA');
     expect(prisma.user.findUnique).toHaveBeenCalledWith({
       where: { username: 'sara' },
     });
@@ -65,10 +72,18 @@ describe('UsersService', () => {
     });
   });
 
+  it('a blocked user looks like an unknown one (404)', async () => {
+    const { prisma, users } = setup(true);
+    prisma.user.findUnique.mockResolvedValue(user);
+    await expect(users.findByUsername('me', 'sara')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
   it('unknown username is 404', async () => {
     const { prisma, users } = setup();
     prisma.user.findUnique.mockResolvedValue(null);
-    await expect(users.findByUsername('nobody')).rejects.toBeInstanceOf(
+    await expect(users.findByUsername('me', 'nobody')).rejects.toBeInstanceOf(
       NotFoundException,
     );
   });
