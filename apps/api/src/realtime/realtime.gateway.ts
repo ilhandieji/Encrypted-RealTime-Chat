@@ -44,8 +44,8 @@ function readCookie(header: string | undefined, name: string) {
 
 /**
  * A gateway is the WebSocket version of a controller. Browsers connect to
- * ws(s)://<api>/api/v1/socket; the httpOnly access cookie is sent automatically and
- * checked here exactly like AccessTokenGuard does for HTTP.
+ * ws(s)://<api>/api/v1/socket; the httpOnly access cookie (or, across domains, a
+ * short socket token) is checked here exactly like AccessTokenGuard does for HTTP.
  */
 @WebSocketGateway({ path: '/api/v1/socket' })
 export class RealtimeGateway
@@ -87,9 +87,13 @@ export class RealtimeGateway
     if (headers.origin && !this.origins.has(headers.origin))
       return this.reject(socket);
 
-    const payload = await this.tokens.verifyAccess(
-      readCookie(headers.cookie, ACCESS_COOKIE),
-    );
+    // Same domain as the web app: the access cookie. Different domain (web proxied by
+    // Vercel, socket straight to the API host): the short socket token in `auth`.
+    const auth = socket.handshake.auth as { token?: unknown } | undefined;
+    const payload =
+      (await this.tokens.verifyAccess(
+        readCookie(headers.cookie, ACCESS_COOKIE),
+      )) ?? (await this.tokens.verifySocket(auth?.token));
     if (!payload || !(await this.sessions.isActive(payload.sid)))
       return this.reject(socket);
     const session = await this.prisma.session.findUnique({

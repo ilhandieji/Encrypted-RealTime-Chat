@@ -144,6 +144,21 @@ export class AuthController {
     return this.auth.findById(user.id);
   }
 
+  // When the web app proxies HTTP through its own domain (Vercel without a custom
+  // domain), the browser opens the WebSocket straight to the API host, where it has no
+  // cookies. This hands it a 60-second token that can only open that socket.
+  // Declared before ':provider' so "socket-token" is not read as an OAuth provider.
+  @Get('socket-token')
+  @ApiCookieAuth()
+  @UseGuards(AccessTokenGuard)
+  async socketToken(@CurrentUser() user: AuthUser) {
+    const token = await this.tokens.signSocket({
+      sub: user.id,
+      sid: user.sessionId,
+    });
+    return { token };
+  }
+
   // Which "Continue with ..." buttons the login page should show.
   @Get('providers')
   providers() {

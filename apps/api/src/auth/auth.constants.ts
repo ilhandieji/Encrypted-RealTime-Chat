@@ -10,6 +10,8 @@ export const AUTH_COOKIE_PATH = '/api/v1/auth';
 export const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
 export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 export const OAUTH_COOKIE_TTL_MS = 10 * 60 * 1000;
+// Lifetime of the socket-only token the browser uses for the WebSocket handshake.
+export const SOCKET_TOKEN_TTL_SECONDS = 60;
 // Two tabs may refresh with the same token at once. Within this window a reused token
 // is treated as that race, not as theft.
 export const REUSE_GRACE_MS = 10_000;

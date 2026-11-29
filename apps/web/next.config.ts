@@ -2,9 +2,16 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
 
-// The only server the browser may talk to (HTTP + its WebSocket), besides this site.
+// The only servers the browser may talk to (HTTP + the WebSocket), besides this site.
 const api = new URL(process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api/v1");
-const apiOrigins = [api.origin, `${api.protocol === "https:" ? "wss:" : "ws:"}//${api.host}`];
+const socket = new URL(process.env.NEXT_PUBLIC_SOCKET_URL ?? api.origin);
+const wsOrigin = (url: URL) => `${url.protocol === "https:" ? "wss:" : "ws:"}//${url.host}`;
+const apiOrigins = [...new Set([api.origin, wsOrigin(api), socket.origin, wsOrigin(socket)])];
+
+// Without a custom domain (web on *.vercel.app, API elsewhere) the auth cookies would be
+// third-party. Then the browser calls /api/v1 on THIS site and Vercel forwards it to the
+// API (server-side env, never NEXT_PUBLIC_), so the cookies belong to this site.
+const apiProxyOrigin = process.env.RELAY_API_ORIGIN;
 
 // Content-Security-Policy: what this page may load and run. No third-party scripts,
 // fonts, images or frames; network only to this site and the Relay API; workers only
@@ -45,6 +52,9 @@ const nextConfig: NextConfig = {
     sri: { algorithm: "sha384" },
   },
   poweredByHeader: false,
+  async rewrites() {
+    return apiProxyOrigin ? [{ source: "/api/v1/:path*", destination: `${apiProxyOrigin}/api/v1/:path*` }] : [];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

@@ -18,8 +18,22 @@ The two apps deploy **independently**. Vercel hosts only Next.js; the NestJS API
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | api | `.env` (optional) | — | — | OAuth app |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | api | `.env` (optional) | — | — | OAuth app |
 | `CORS_ORIGINS` | api | `http://localhost:3000` | — | — | Vercel production (+ preview) origins |
+| `TRUST_PROXY_HOPS` | api | unset (1) | — | — | `2` when Vercel forwards `/api/v1` (Vercel + Railway edge) |
+| `RELAY_API_ORIGIN` | web | unset | — | API origin, only without a custom domain | — |
+| `NEXT_PUBLIC_SOCKET_URL` | web | unset | — | API origin, only without a custom domain | — |
 
 `NEXT_PUBLIC_*` values are public (inlined into the browser bundle). Every secret (`JWT_ACCESS_SECRET`, OAuth secrets) lives only on the backend host; the web app has no secrets.
+
+### Without a custom domain (current setup)
+
+Production runs on `relay-web-blue.vercel.app` (Vercel, `fra1`) and `api-production-59a5020f.up.railway.app` (Railway, EU West). To keep the auth cookies first-party:
+
+- **HTTP goes through Vercel.** `NEXT_PUBLIC_API_URL=https://relay-web-blue.vercel.app/api/v1`; `next.config.ts` rewrites `/api/v1/*` to `RELAY_API_ORIGIN` (server-side env). The API's `Set-Cookie` therefore lands on the Vercel domain, and `proxy.ts` sees `relay_session`. `API_PUBLIC_URL` is the Vercel origin too, so OAuth callbacks come back through the rewrite.
+- **The WebSocket goes straight to Railway** (`NEXT_PUBLIC_SOCKET_URL`), because Vercel rewrites cannot proxy WebSockets. That host has no cookies, so before each (re)connect the browser fetches `GET /auth/socket-token`: a 60-second JWT with `use: "socket"` that only the gateway accepts (never as an access token). The gateway still checks `Origin`.
+- **`TRUST_PROXY_HOPS=2`** on the API so the login rate limit sees the client IP behind Vercel + Railway's edge. Trade-off: someone calling the Railway URL directly can forge `X-Forwarded-For` to dodge the login rate limit. A shared custom domain (below) removes the proxy and this trade-off.
+- Preview deployments do not get working sign-in in this mode (their origin differs from `NEXT_PUBLIC_API_URL`).
+
+### With a custom domain
 
 Auth cookies need web and API under **one parent domain** (e.g. `relay.com` and `api.relay.com`, with `COOKIE_DOMAIN=.relay.com`) and HTTPS. A `*.vercel.app` web URL with an API on another domain will not keep users signed in. The API trusts one proxy hop in production (`trust proxy`), so the login rate limit sees the real client IP.
 

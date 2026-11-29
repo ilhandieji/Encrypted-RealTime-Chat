@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { plainToInstance } from 'class-transformer';
 import {
   IsInt,
+  Min,
   IsOptional,
   IsString,
   MinLength,
@@ -29,6 +30,12 @@ class Env {
 
   @IsString()
   API_PUBLIC_URL: string = 'http://localhost:4000'; // used to build OAuth callback URLs
+
+  // Reverse proxies in front of the API in production (Railway edge = 1, + Vercel = 2).
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  TRUST_PROXY_HOPS?: number;
 
   @IsOptional() // e.g. ".relay.com" in production so web and api share the cookies
   @IsString()
