@@ -22,5 +22,6 @@ export function proxy(request: NextRequest) {
   return NextResponse.next()
 }
 
-// Skip Next.js internals and files with an extension (icons, images).
-export const config = { matcher: ["/((?!_next/static|_next/image|.*\\.[a-z0-9]+$).*)"] }
+// Skip the proxied API (/api/v1, see next.config.ts), Next.js internals and files with
+// an extension (icons, images).
+export const config = { matcher: ["/((?!api/|_next/static|_next/image|.*\\.[a-z0-9]+$).*)"] }

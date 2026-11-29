@@ -64,11 +64,12 @@ describe('Realtime (e2e)', () => {
   }
 
   /** Opens a socket; resolves with "ready" or "unauthorized". */
-  function connect(cookie: string, origin = ORIGIN) {
+  function connect(cookie: string, origin = ORIGIN, token?: string) {
     const socket = io(url, {
       path: '/api/v1/socket',
       transports: ['websocket'],
       extraHeaders: { cookie, origin },
+      auth: token ? { token } : {},
       reconnection: false,
     });
     sockets.push(socket);
@@ -105,6 +106,27 @@ describe('Realtime (e2e)', () => {
       'unauthorized',
     );
     expect(await connect(a.cookie).result).toBe('ready');
+  });
+
+  it('accepts a socket-only token instead of cookies (web proxied on another domain)', async () => {
+    const a = await person();
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/socket-token')
+      .expect(401);
+    const res = await a.agent.get('/api/v1/auth/socket-token').expect(200);
+    const token = res.body.token as string;
+    expect(await connect('', ORIGIN, token).result).toBe('ready');
+    expect(await connect('', 'https://evil.example', token).result).toBe(
+      'unauthorized',
+    );
+
+    // A socket token is not an access token, and an access token is not a socket token.
+    await request(app.getHttpServer())
+      .get('/api/v1/auth/me')
+      .set('cookie', `relay_access=${token}`)
+      .expect(401);
+    const access = /relay_access=([^;]+)/.exec(a.cookie)?.[1] ?? '';
+    expect(await connect('', ORIGIN, access).result).toBe('unauthorized');
   });
 
   it('pushes a contact request to the other person (without their email)', async () => {

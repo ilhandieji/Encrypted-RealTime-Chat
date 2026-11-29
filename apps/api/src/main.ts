@@ -20,9 +20,11 @@ async function bootstrap() {
   await io.connectToRedis();
   app.useWebSocketAdapter(io);
 
-  // In production the API runs behind a proxy (Railway, Docker host). Trusting one hop
-  // makes request.ip the real client IP, which the login rate limit needs.
-  if (config.get('NODE_ENV') === 'production') app.set('trust proxy', 1);
+  // In production the API runs behind proxies (Railway's edge, and Vercel when the web
+  // app forwards /api/v1). Trusting that many hops makes request.ip the real client IP,
+  // which the login rate limit needs. Default 1; see TRUST_PROXY_HOPS in deployment.md.
+  if (config.get('NODE_ENV') === 'production')
+    app.set('trust proxy', config.get<number>('TRUST_PROXY_HOPS') ?? 1);
 
   // On SIGTERM (Docker, Railway) Nest runs cleanup hooks such as onModuleDestroy.
   app.enableShutdownHooks();
