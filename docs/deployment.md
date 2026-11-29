@@ -55,14 +55,15 @@ docker run --rm -p 4000:4000 --env-file apps/api/.env -e NODE_ENV=production rel
 - `tini` is PID 1 and forwards `SIGTERM`; Nest shutdown hooks close the HTTP server and Prisma connections.
 - Start command: `node dist/main.js`. Health check: `GET /api/v1/health`; readiness: `/api/v1/health/ready`.
 
-Railway (when ready, not created yet): New service from the GitHub repo → Dockerfile path `apps/api/Dockerfile`, root directory = repo root, health check path `/api/v1/health`, add PostgreSQL/Redis plugins and the env vars above.
+Railway: service from the GitHub repo → Dockerfile path `apps/api/Dockerfile`, root directory = repo root, region EU West, health check path `/api/v1/health`, PostgreSQL + Redis services in the same project and region, `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `REDIS_URL=${{Redis.REDIS_URL}}` and the env vars above. The Dockerfile uses no BuildKit cache mounts because Railway requires service-specific cache ids.
 
 ### Migrations in production
 
-Once migrations exist, run `prisma migrate deploy` **before** the new version starts (e.g. Railway pre-deploy command). The runtime image does not contain the Prisma CLI (it is a devDependency), so choose one when the first migration lands:
+`prisma` and `dotenv` are runtime dependencies and the image contains `prisma/` + `prisma.config.ts`, so the API service runs migrations itself as a **pre-deploy command** (Railway runs it before the new version takes traffic, with the service's variables and private network):
 
-1. move `prisma` to `dependencies` and use the pre-deploy command `npx prisma migrate deploy`, or
-2. run `prisma migrate deploy` from CI against the production database.
+```bash
+npx --no-install prisma migrate deploy
+```
 
 ## WebSockets
 
@@ -70,7 +71,7 @@ The API serves Socket.IO at `/api/v1/socket` (WebSocket transport). The host mus
 
 ## Production checklist
 
-- **Migrations**: the API image has no Prisma CLI. Run `pnpm --filter @relay/api run prisma:deploy` as the release step (from CI or a one-off job with the repo), before the new image takes traffic.
+- **Migrations**: run by the Railway pre-deploy command `npx --no-install prisma migrate deploy` (see above).
 - **Secrets**: `JWT_ACCESS_SECRET` (new random value), `DATABASE_URL`, `REDIS_URL`, OAuth keys — on the backend host only.
 - **Domains**: web and API under one parent domain over HTTPS, `COOKIE_DOMAIN=.yourdomain`, `CORS_ORIGINS` = the web origin(s), `WEB_URL` and `API_PUBLIC_URL` set; OAuth callback URLs point to the API.
 - **Web build**: `NEXT_PUBLIC_API_URL` must be the final https API URL at build time — the Content-Security-Policy allows network access only to that origin (and its `wss:` socket), and adds `upgrade-insecure-requests` for https.

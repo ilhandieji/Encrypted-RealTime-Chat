@@ -15,15 +15,14 @@ WORKDIR /repo
 # ---------- build: install all deps, generate Prisma Client, compile TypeScript ----------
 FROM base AS build
 COPY . .
-# Only the API and its dependencies; the pnpm store is cached between builds.
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --filter "@relay/api..."
+# Only the API and its dependencies. (No BuildKit cache mount: Railway requires
+# service-specific cache ids, so a plain RUN keeps the file portable.)
+RUN pnpm install --frozen-lockfile --filter "@relay/api..."
 RUN pnpm --filter @relay/api run build
 # Self-contained production node_modules for the API only (no devDependencies).
-# --ignore-scripts: postinstall runs `prisma generate`, which needs the dev-only CLI;
+# --ignore-scripts: postinstall would re-run `prisma generate`, which is not needed:
 # the generated client is already compiled into dist/.
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm --filter @relay/api deploy --prod --legacy --ignore-scripts /out
+RUN pnpm --filter @relay/api deploy --prod --legacy --ignore-scripts /out
 
 # ---------- runtime: minimal image, non-root ----------
 FROM node:${NODE_VERSION}-alpine AS runtime
@@ -35,6 +34,10 @@ WORKDIR /app
 COPY --from=build --chown=node:node /out/package.json ./package.json
 COPY --from=build --chown=node:node /out/node_modules ./node_modules
 COPY --from=build --chown=node:node /repo/apps/api/dist ./dist
+# Migrations + Prisma config, so the release step can run `prisma migrate deploy`
+# (prisma and dotenv are runtime dependencies for exactly this reason).
+COPY --from=build --chown=node:node /repo/apps/api/prisma ./prisma
+COPY --from=build --chown=node:node /repo/apps/api/prisma.config.ts ./prisma.config.ts
 USER node
 EXPOSE 4000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=20s --retries=3 \
