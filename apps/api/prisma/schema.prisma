@@ -34,6 +34,8 @@ model User {
   updatedAt           DateTime           @updatedAt
   accounts            Account[]
   sessions            Session[]
+  devices             Device[]
+  conversations       ConversationMember[]
   contacts            Contact[]          @relation("ContactOwner")
   contactOf           Contact[]          @relation("ContactUser")
 }
@@ -90,12 +92,15 @@ model Session {
   previousHash String?  @unique
   rotatedAt    DateTime @default(now())
   expiresAt    DateTime
-  userAgent    String? // for the future "your devices" list; we never store IP addresses
+  userAgent    String? // browser name only; we never store IP addresses
+  deviceId     String? // the E2EE device this browser registered (set after sign-in)
+  device       Device?  @relation(fields: [deviceId], references: [id], onDelete: Cascade)
   createdAt    DateTime @default(now())
   lastUsedAt   DateTime @default(now())
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([deviceId])
 }
 
 // A relationship as seen by ONE side (`owner`). Every relationship has two rows:
@@ -118,4 +123,102 @@ enum ContactStatus {
   incoming
   outgoing
   blocked
+}
+
+// One browser that holds E2EE keys. Private keys never reach the server: we only
+// store the device's public signature key (its MLS identity) and KeyPackages.
+model Device {
+  id                 String       @id @default(cuid())
+  userId             String
+  name               String // e.g. "Firefox on Linux"
+  signaturePublicKey Bytes        @unique
+  createdAt          DateTime     @default(now())
+  lastSeenAt         DateTime     @default(now())
+  revokedAt          DateTime?
+  user               User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  keyPackages        KeyPackage[]
+  sessions           Session[]
+  conversations      ConversationDevice[]
+  envelopes          Envelope[]
+
+  @@index([userId])
+}
+
+// Public MLS KeyPackages ("one-time keys") others use to add a device to a
+// conversation. One-time ones are deleted when claimed; the last-resort one is reused.
+model KeyPackage {
+  id         String   @id @default(cuid())
+  deviceId   String
+  data       Bytes
+  lastResort Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  device     Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, lastResort, createdAt])
+}
+
+// A chat. The server knows who is in it (to route envelopes) but nothing that is said:
+// group title and colour live inside the encrypted MLS group, not here.
+model Conversation {
+  id        String               @id @default(cuid())
+  kind      ConversationKind
+  groupId   String               @unique // MLS group id (base64url), chosen by the creator's device
+  epoch     BigInt // last accepted MLS epoch: commits must build on it
+  ownerId   String?
+  directKey String?              @unique // "userA:userB" (sorted) so two people have one direct chat
+  createdAt DateTime             @default(now())
+  members   ConversationMember[]
+  devices   ConversationDevice[]
+  envelopes Envelope[]
+}
+
+enum ConversationKind {
+  direct
+  group
+}
+
+// Which users belong to a conversation (who may send, whose devices should be in the MLS group).
+model ConversationMember {
+  conversationId String
+  userId         String
+  joinedAt       DateTime     @default(now())
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId])
+}
+
+// Which devices are currently in the MLS group (envelopes are routed only to them).
+model ConversationDevice {
+  conversationId String
+  deviceId       String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  device         Device       @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, deviceId])
+  @@index([deviceId])
+}
+
+// An encrypted MLS message waiting for one device. Deleted when that device acks it,
+// or after 30 days. The server cannot read `payload`.
+model Envelope {
+  id                String         @id @default(cuid())
+  recipientDeviceId String
+  conversationId    String
+  kind              EnvelopeKind
+  payload           Bytes
+  createdAt         DateTime       @default(now())
+  expiresAt         DateTime
+  recipient         Device         @relation(fields: [recipientDeviceId], references: [id], onDelete: Cascade)
+  conversation      Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([recipientDeviceId, createdAt])
+  @@index([expiresAt])
+}
+
+enum EnvelopeKind {
+  welcome
+  commit
+  application
 }

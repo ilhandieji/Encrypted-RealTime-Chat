@@ -5,6 +5,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { configureApp } from './app.setup.js';
 import { AppModule } from './app.module.js';
 import { ACCESS_COOKIE } from './auth/auth.constants.js';
+import { RelayIoAdapter } from './realtime/relay-io.adapter.js';
 
 async function bootstrap() {
   // Nest reads AppModule and creates every module, controller and service in it.
@@ -14,6 +15,11 @@ async function bootstrap() {
   // Prefix, CORS, cookies, validation (shared with the e2e tests).
   configureApp(app);
 
+  // Socket.IO with our CORS rules and the Valkey adapter (several instances share events).
+  const io = new RelayIoAdapter(app);
+  await io.connectToRedis();
+  app.useWebSocketAdapter(io);
+
   // In production the API runs behind a proxy (Railway, Docker host). Trusting one hop
   // makes request.ip the real client IP, which the login rate limit needs.
   if (config.get('NODE_ENV') === 'production') app.set('trust proxy', 1);
@@ -22,12 +28,19 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   // Swagger builds an interactive page that lists every route at /api/docs.
-  const docs = new DocumentBuilder()
-    .setTitle('Relay API')
-    .setVersion('1.0')
-    .addCookieAuth(ACCESS_COOKIE)
-    .build();
-  SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, docs));
+  // Development only: in production it would just advertise the API surface.
+  if (config.get('NODE_ENV') !== 'production') {
+    const docs = new DocumentBuilder()
+      .setTitle('Relay API')
+      .setVersion('1.0')
+      .addCookieAuth(ACCESS_COOKIE)
+      .build();
+    SwaggerModule.setup(
+      'api/docs',
+      app,
+      SwaggerModule.createDocument(app, docs),
+    );
+  }
 
   await app.listen(config.getOrThrow<number>('PORT'));
 }

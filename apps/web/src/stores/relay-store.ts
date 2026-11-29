@@ -27,6 +27,8 @@ type Forwarded = Pick<
 >
 
 interface RelayActions extends Forwarded {
+  setTyping(chatId: string, isTyping: boolean): void
+  setDisappearing(chatId: string, seconds: number | null): Promise<Chat>
   updateProfile: RelayClient["updateProfile"]
   setPresence: RelayClient["setPresence"]
   updatePrivacy: RelayClient["updatePrivacy"]
@@ -79,6 +81,9 @@ export const useRelayStore = create<RelayStore>()((set, get) => {
         }
         break
       }
+      case "message.removed":
+        setMessages(event.chatId, (list) => list.filter((m) => m.id !== event.messageId))
+        break
       case "message.status": {
         const ids = new Set(event.messageIds)
         setMessages(event.chatId, (list) =>
@@ -157,6 +162,14 @@ export const useRelayStore = create<RelayStore>()((set, get) => {
     setActiveChat(chatId) {
       set({ activeChatId: chatId })
       if (chatId) get().markRead(chatId)
+    },
+
+    setTyping: (chatId, isTyping) => client().setTyping(chatId, isTyping),
+
+    async setDisappearing(chatId, seconds) {
+      const chat = await client().setDisappearing(chatId, seconds)
+      apply({ type: "chat.upserted", chat })
+      return chat
     },
 
     setDraft: (chatId, text) => set((s) => ({ drafts: text ? put(s.drafts, chatId, text) : omit(s.drafts, chatId) })),

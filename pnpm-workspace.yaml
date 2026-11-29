@@ -9,3 +9,10 @@ allowBuilds:
   sharp: false
   unrs-resolver: false
   "@scarf/scarf": false  # install telemetry from swagger-ui-dist
+
+# ts-mls 1.6.4 imports @noble/hashes at runtime but only lists it as a devDependency.
+# Without this, the production Docker image (isolated node_modules) cannot start.
+packageExtensions:
+  ts-mls@1.6.4:
+    dependencies:
+      "@noble/hashes": "2.3.0"

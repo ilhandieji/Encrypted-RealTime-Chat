@@ -2,14 +2,16 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { BanIcon, CalendarIcon, MessageCircleIcon, ShieldCheckIcon, UserMinusIcon, UserPlusIcon } from "lucide-react"
+import { BanIcon, CalendarIcon, MessageCircleIcon, ShieldAlertIcon, ShieldCheckIcon, UserMinusIcon, UserPlusIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useRelayStore } from "@/stores/relay-store"
 import { formatJoined, formatLastSeen } from "@/lib/format"
 import { PRESENCE_LABEL } from "@/lib/relay/selectors"
 import { runAction } from "@/lib/run-action"
 import type { User } from "@/lib/relay/types"
+import { getVerified } from "@/lib/crypto/safety-number"
 import { ConfirmDialog } from "./confirm-dialog"
+import { SafetyNumberDetails, useSafetyNumber } from "./safety-number"
 import { UserAvatar } from "./user-avatar"
 
 export function presenceLine(user: User) {
@@ -23,6 +25,13 @@ export function UserProfilePanel({ user, showMessageButton = true, onNavigate }:
   const store = useRelayStore.getState
   const [confirm, setConfirm] = useState<"block" | "remove" | null>(null)
   const status = contact?.status
+  const meId = useRelayStore((s) => s.me?.id)
+  const [showSafety, setShowSafety] = useState(false)
+  const [verifiedVersion, setVerifiedVersion] = useState(0)
+  const safety = useSafetyNumber(meId, user, status === "friend")
+  const verified = meId && safety ? getVerified(meId, user.id) : null
+  void verifiedVersion // re-read localStorage after (un)verifying
+  const safetyState = !safety ? null : !verified ? "unverified" : verified === safety.digits ? "verified" : "changed"
 
   async function message() {
     const chatId = await runAction(store().openDirectChat(user.id))
@@ -71,6 +80,40 @@ export function UserProfilePanel({ user, showMessageButton = true, onNavigate }:
           </dd>
         </div>
       </dl>
+
+      {safetyState && (
+        <button
+          type="button"
+          onClick={() => setShowSafety((open) => !open)}
+          aria-expanded={showSafety}
+          className={
+            safetyState === "changed"
+              ? "flex w-full items-center gap-3 rounded-2xl border border-destructive/40 bg-destructive/10 p-3 text-start text-sm"
+              : "flex w-full items-center gap-3 rounded-2xl border p-3 text-start text-sm hover:bg-muted/60"
+          }
+        >
+          {safetyState === "changed" ? <ShieldAlertIcon className="size-5 shrink-0 text-destructive" /> : <ShieldCheckIcon className="size-5 shrink-0 text-presence-online" />}
+          <span>
+            <span className="block font-medium">
+              {safetyState === "verified" ? "Safety number verified" : safetyState === "changed" ? "Safety number changed" : "Verify safety number"}
+            </span>
+            <span className="block text-muted-foreground">
+              {safetyState === "changed" ? `${user.displayName}'s devices changed since you verified. Check again.` : "End-to-end encrypted. Compare numbers to be sure."}
+            </span>
+          </span>
+        </button>
+      )}
+
+      {showSafety && meId && safety && (
+        <SafetyNumberDetails
+          meId={meId}
+          user={user}
+          digits={safety.digits}
+          theirDevices={safety.theirDevices}
+          verified={safetyState === "verified"}
+          onVerifiedChange={() => setVerifiedVersion((v) => v + 1)}
+        />
+      )}
 
       <div className="flex w-full flex-col gap-1">
         {status === "blocked" ? (

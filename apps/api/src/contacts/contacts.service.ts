@@ -8,6 +8,8 @@ import {
 import type { User } from '../generated/prisma/client.js';
 import type { ContactStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { PresenceService } from '../realtime/presence.service.js';
+import { RealtimeService } from '../realtime/realtime.service.js';
 import { toContact, toUserFor } from '../users/user-views.js';
 
 const NOT_FOUND = 'No user with that username';
@@ -18,7 +20,33 @@ const NOT_FOUND = 'No user with that username';
  */
 @Injectable()
 export class ContactsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly presence: PresenceService,
+    private readonly realtime: RealtimeService,
+  ) {}
+
+  /**
+   * After any change: push each side's new view of the relationship to that side's
+   * open browsers (the other person, and my other tabs/devices).
+   */
+  private async notify(meId: string, otherId: string) {
+    const [{ mine, theirs }, users, online] = await Promise.all([
+      this.rows(meId, otherId),
+      this.prisma.user.findMany({ where: { id: { in: [meId, otherId] } } }),
+      this.presence.onlineAmong([meId, otherId]),
+    ]);
+    const user = (id: string) => users.find((u) => u.id === id)!;
+    const side = (row: typeof mine, aboutId: string) =>
+      row
+        ? {
+            contact: toContact(row),
+            user: toUserFor(user(aboutId), row.status, online.has(aboutId)),
+          }
+        : { removed: aboutId };
+    this.realtime.toUsers([meId], 'contact', side(mine, otherId));
+    this.realtime.toUsers([otherId], 'contact', side(theirs, meId));
+  }
 
   // My row and their row for a pair of users (either may be null).
   async rows(meId: string, otherId: string) {
@@ -45,18 +73,25 @@ export class ContactsService {
       include: { user: true },
       orderBy: { since: 'desc' },
     });
+    const online = await this.presence.onlineAmong(rows.map((r) => r.userId));
     return {
       contacts: rows.map(toContact),
-      users: rows.map((row) => toUserFor(row.user, row.status)),
+      users: rows.map((row) =>
+        toUserFor(row.user, row.status, online.has(row.userId)),
+      ),
     };
   }
 
   // The result every mutation returns: my row + the other user as I may see them.
-  private result(
+  private async result(
     row: { userId: string; status: ContactStatus; since: Date },
     user: User,
   ) {
-    return { contact: toContact(row), user: toUserFor(user, row.status) };
+    const online = await this.presence.isOnline(user.id);
+    return {
+      contact: toContact(row),
+      user: toUserFor(user, row.status, online),
+    };
   }
 
   private async findUser(where: { id: string } | { username: string }) {
@@ -98,6 +133,7 @@ export class ContactsService {
         data: { ownerId: target.id, userId: meId, status: 'incoming', since },
       }),
     ]);
+    await this.notify(meId, target.id);
     return this.result(row, target);
   }
 
@@ -116,6 +152,7 @@ export class ContactsService {
         data: { status: 'friend', since },
       }),
     ]);
+    await this.notify(meId, otherId);
     return this.result(row, await this.findUser({ id: otherId }));
   }
 
@@ -124,6 +161,7 @@ export class ContactsService {
     if (mine?.status !== 'incoming')
       throw new NotFoundException('No request from this user');
     await this.deletePair(meId, otherId);
+    await this.notify(meId, otherId);
   }
 
   // Remove a friend, or cancel a request I sent.
@@ -133,6 +171,7 @@ export class ContactsService {
       throw new NotFoundException('Not in your contacts');
     }
     await this.deletePair(meId, otherId);
+    await this.notify(meId, otherId);
   }
 
   async block(meId: string, otherId: string) {
@@ -151,6 +190,7 @@ export class ContactsService {
         where: { ownerId: otherId, userId: meId, status: { not: 'blocked' } },
       }),
     ]);
+    await this.notify(meId, otherId);
     return this.result(row, target);
   }
 
@@ -159,6 +199,7 @@ export class ContactsService {
       where: { ownerId: meId, userId: otherId, status: 'blocked' },
     });
     if (count === 0) throw new NotFoundException('This user is not blocked');
+    await this.notify(meId, otherId);
   }
 
   // Deletes both rows of a non-blocked relationship.

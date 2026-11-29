@@ -95,10 +95,15 @@ export class SessionService {
     return !!session && session.expiresAt > new Date();
   }
 
-  async revokeByToken(refreshToken: string): Promise<void> {
-    await this.prisma.session.deleteMany({
+  /** Deletes the session of this refresh token and returns its id (or null). */
+  async revokeByToken(refreshToken: string): Promise<string | null> {
+    const session = await this.prisma.session.findUnique({
       where: { refreshHash: sha256(refreshToken) },
+      select: { id: true },
     });
+    if (!session) return null;
+    await this.prisma.session.deleteMany({ where: { id: session.id } });
+    return session.id;
   }
 
   async revokeAll(userId: string): Promise<void> {

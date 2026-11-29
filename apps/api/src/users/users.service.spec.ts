@@ -28,7 +28,13 @@ function setup(blocked = false) {
   };
   return {
     prisma,
-    users: new UsersService(prisma as never, contacts as never),
+    users: new UsersService(
+      prisma as never,
+      contacts as never,
+      { isOnline: vi.fn().mockResolvedValue(false) } as never,
+      { broadcast: vi.fn() } as never,
+      { toUsers: vi.fn() } as never,
+    ),
   };
 }
 

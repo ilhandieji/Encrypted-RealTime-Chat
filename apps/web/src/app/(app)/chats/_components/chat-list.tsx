@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import Link from "next/link"
 import { ArchiveIcon, ArrowLeftIcon, MessageSquarePlusIcon, SearchIcon, XIcon } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -8,7 +9,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { NewChatDialog } from "@/components/relay/new-chat-dialog"
 import { useSortedChats } from "@/hooks/use-relay"
 import { useRelayStore } from "@/stores/relay-store"
-import { chatTitle, lastVisibleMessage } from "@/lib/relay/selectors"
+import { chatTitle } from "@/lib/relay/selectors"
+import { formatListTime } from "@/lib/format"
+import type { Message } from "@/lib/relay/types"
 import { cn } from "@/lib/utils"
 import { ChatListItem } from "./chat-list-item"
 
@@ -40,12 +43,20 @@ export function ChatList({ activeChatId }: { activeChatId: string | null }) {
       if (filter === "unread" && chat.unreadCount === 0) return false
       if (filter === "groups" && chat.kind !== "group") return false
       if (filter === "direct" && chat.kind !== "direct") return false
-      if (!q) return true
-      const title = chatTitle(chat, users, meId).toLowerCase()
-      const last = lastVisibleMessage(messages[chat.id])?.body.toLowerCase() ?? ""
-      return title.includes(q) || last.includes(q)
+      return !q || chatTitle(chat, users, meId).toLowerCase().includes(q)
     })
-  }, [chats, filter, query, showArchived, users, messages, meId])
+  }, [chats, filter, query, showArchived, users, meId])
+
+  // Message search runs on this device only: the server cannot read messages.
+  const hits = useMemo(() => {
+    const q = query.trim().toLowerCase()
+    if (q.length < 2) return []
+    const found: Message[] = []
+    for (const list of Object.values(messages)) {
+      for (const m of list) if (!m.system && !m.deletedAt && m.body.toLowerCase().includes(q)) found.push(m)
+    }
+    return found.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, MAX_HITS)
+  }, [messages, query])
 
   return (
     <section aria-label="Chats" className="flex h-full min-h-0 flex-col">
@@ -131,14 +142,27 @@ export function ChatList({ activeChatId }: { activeChatId: string | null }) {
             <span className="text-xs text-muted-foreground tabular-nums">{archivedCount}</span>
           </button>
         )}
-        {visible.length === 0 ? (
+        {visible.length === 0 && hits.length === 0 ? (
           <EmptyList query={query} filter={filter} archived={showArchived} onNewChat={() => setNewChatOpen(true)} />
         ) : (
-          <ul className="space-y-0.5">
-            {visible.map((chat) => (
-              <ChatListItem key={chat.id} chat={chat} isActive={chat.id === activeChatId} />
-            ))}
-          </ul>
+          <>
+            {query && visible.length > 0 && <ListHeading>Chats</ListHeading>}
+            <ul className="space-y-0.5">
+              {visible.map((chat) => (
+                <ChatListItem key={chat.id} chat={chat} isActive={chat.id === activeChatId} />
+              ))}
+            </ul>
+            {hits.length > 0 && (
+              <>
+                <ListHeading>Messages</ListHeading>
+                <ul className="space-y-0.5">
+                  {hits.map((message) => (
+                    <MessageHit key={message.id} message={message} query={query.trim()} />
+                  ))}
+                </ul>
+              </>
+            )}
+          </>
         )}
       </div>
 
@@ -147,9 +171,45 @@ export function ChatList({ activeChatId }: { activeChatId: string | null }) {
   )
 }
 
+const MAX_HITS = 50
+
+function ListHeading({ children }: { children: React.ReactNode }) {
+  return <h2 className="px-3 pt-3 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">{children}</h2>
+}
+
+/** One found message: chat name, the text around the match, and its time. */
+function MessageHit({ message, query }: { message: Message; query: string }) {
+  const chat = useRelayStore((s) => s.chats[message.chatId])
+  const users = useRelayStore((s) => s.users)
+  const meId = useRelayStore((s) => s.me?.id ?? "")
+  if (!chat) return null
+  const at = message.body.toLowerCase().indexOf(query.toLowerCase())
+  const start = Math.max(0, at - 30)
+  const author = message.authorId === meId ? "You" : (users[message.authorId]?.displayName ?? "Someone")
+  return (
+    <li>
+      <Link
+        href={`/chats/${chat.id}`}
+        className="flex flex-col gap-0.5 rounded-xl px-3 py-2.5 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+      >
+        <span className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 truncate font-medium">{chatTitle(chat, users, meId)}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{formatListTime(message.createdAt)}</span>
+        </span>
+        <span className="truncate text-muted-foreground">
+          {author}: {start > 0 && "…"}
+          {message.body.slice(start, at)}
+          <mark className="rounded bg-primary-soft px-0.5 text-primary-strong">{message.body.slice(at, at + query.length)}</mark>
+          {message.body.slice(at + query.length, at + query.length + 80)}
+        </span>
+      </Link>
+    </li>
+  )
+}
+
 function EmptyList({ query, filter, archived, onNewChat }: { query: string; filter: Filter; archived: boolean; onNewChat: () => void }) {
   const message = query
-    ? `No chats match “${query}”.`
+    ? `No chats or messages match “${query}”.`
     : archived
       ? "No archived chats."
       : filter === "unread"

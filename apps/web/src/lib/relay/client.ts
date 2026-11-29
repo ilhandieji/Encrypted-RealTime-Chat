@@ -18,6 +18,7 @@ export type RelayEvent =
   | { type: "message.created"; message: Message }
   | { type: "message.updated"; message: Message }
   | { type: "message.status"; chatId: string; messageIds: string[]; status: Message["status"] }
+  | { type: "message.removed"; chatId: string; messageId: string } // a disappearing message expired
   | { type: "chat.upserted"; chat: Chat }
   | { type: "chat.removed"; chatId: string }
   | { type: "typing"; chatId: string; userId: string; isTyping: boolean }
@@ -48,12 +49,15 @@ export interface RelayClient {
   toggleReaction(messageId: string, emoji: string): Promise<Message>
   markRead(chatId: string): Promise<void>
   setTyping(chatId: string, isTyping: boolean): void
+  /** This browser's E2EE device is registered: start receiving for it. */
+  deviceReady(): void
 
   // chats
   openDirectChat(userId: string): Promise<Chat>
   createGroup(input: { title: string; memberIds: string[] }): Promise<Chat>
   updateChatFlags(chatId: string, flags: Partial<Pick<Chat, "pinned" | "muted" | "archived">>): Promise<Chat>
   markUnread(chatId: string): Promise<Chat>
+  setDisappearing(chatId: string, seconds: number | null): Promise<Chat>
   leaveOrDeleteChat(chatId: string): Promise<void>
 
   // contacts (Discord-style friend requests)

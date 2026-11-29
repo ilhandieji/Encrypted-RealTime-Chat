@@ -51,7 +51,12 @@ export interface Chat {
   pinned: boolean
   muted: boolean
   archived: boolean
+  /** Disappearing messages timer for new messages, in seconds (undefined = off). */
+  disappearingSeconds?: number
 }
+
+/** The timers the app offers (seconds). */
+export const DISAPPEARING_OPTIONS = [3600, 86_400, 604_800] as const
 
 /** Delivery state of messages sent by the current user (WhatsApp ticks). */
 export type DeliveryStatus = "sending" | "sent" | "delivered" | "read" | "failed"
@@ -76,6 +81,8 @@ export interface Message {
   clientId?: string
   /** System messages ("Sara created the group"). */
   system?: boolean
+  /** Disappearing message: every device deletes it at this time. */
+  expiresAt?: string
 }
 
 export type Audience = "everyone" | "contacts" | "nobody"

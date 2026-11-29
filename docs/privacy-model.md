@@ -12,13 +12,18 @@ Relay is **privacy-first**, in the spirit of Signal. This page is the reference 
 
 ## 2. Encryption design (MLS)
 
-- Every **device** (each browser you sign in on) has its own MLS credential and keys. Private keys never leave the device.
+- Ciphersuite **`MLS_256_XWING_AES256GCM_SHA512_Ed25519`**: X-Wing (X25519 + ML-KEM-768) key exchange, so recorded traffic stays safe even against future quantum computers; AES-256-GCM; Ed25519 signatures.
+- Every **device** (each browser you sign in on) has its own MLS credential and keys. Private keys never leave the device: they live in a Web Worker and in IndexedDB, encrypted with a non-extractable WebCrypto key.
+- The server verifies every uploaded KeyPackage (signature, ciphersuite, that it names the uploading device and uses its registered key) without being able to read anything.
 - Every conversation — direct or group — is an **MLS group** whose members are devices. A direct chat between two users is a group of all their devices.
 - MLS gives **forward secrecy** (old messages stay safe if a key leaks later) and **post-compromise security** (the group heals after a compromised device is removed or updates its keys).
 - The server plays two MLS roles:
   - **Directory (authentication service):** stores each device's public credential and a pool of **KeyPackages** (one-time public keys used to add that device to a group).
   - **Delivery service:** orders handshake messages (one commit per epoch wins), and fans out encrypted envelopes to every member device.
 - Edits, deletions, reactions, read receipts and typing signals are **encrypted MLS application messages** too. The server only sees an envelope.
+- Each payload is **padded to a size bucket** (256 B, 512 B, 1 KB…) before encryption, so ciphertext sizes reveal only the bucket, not the message length.
+- Each payload inside an MLS message is also **signed by the sending device** (the signature covers the conversation's MLS group id, so it can't be replayed into another chat), so receivers know which device of which member sent it (MLS alone authenticates "a member" but the library does not say which one). Only the author's devices may edit or delete a message.
+- The server still checks the outside of every MLS message (type, group, epoch), so it can reject garbage or a message copied into another conversation without being able to read it.
 - **New device = new keys, no history.** Signing in on a new browser registers a new device. It receives messages from that moment on. Old history stays on the old device.
 - **Safety numbers.** Users can compare a fingerprint of each other's devices (in person or over another channel). The app warns when a contact adds a new device or keys change.
 
@@ -71,6 +76,8 @@ Later mitigations: padding envelopes to fixed size buckets, *sealed sender* (the
 - Show clearly: "Your history is stored only on this device. Clearing site data deletes it."
 - No analytics, no external fonts or scripts at runtime, strict Content-Security-Policy.
 - Search, dashboard statistics, data export of messages and unread counts are computed **on the device**.
+- Disappearing messages are enforced by every device (the timer is inside the encrypted messages). A recipient could still copy a message before it disappears — no messenger can prevent that.
+- "Export my data" combines `GET /me/export` (everything the server stores about you) with this device's history.
 
 ## 7. Library status
 

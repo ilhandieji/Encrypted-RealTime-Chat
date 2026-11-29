@@ -1,5 +1,6 @@
 import { Body, Controller, Get, Patch, UseGuards } from '@nestjs/common';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { AccessTokenGuard, type AuthUser } from '../auth/access-token.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { UpdatePresenceDto } from './dto/update-presence.dto.js';
@@ -38,6 +39,14 @@ export class MeController {
   @Patch('privacy')
   updatePrivacy(@CurrentUser() user: AuthUser, @Body() dto: UpdatePrivacyDto) {
     return this.users.updatePrivacy(user.id, dto);
+  }
+
+  // Rate-limited: an export reads a lot of rows.
+  @Get('export')
+  @UseGuards(ThrottlerGuard)
+  @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  exportData(@CurrentUser() user: AuthUser) {
+    return this.users.exportData(user.id, user.sessionId);
   }
 
   @Get('bootstrap')

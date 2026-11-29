@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { BellIcon, LockIcon, MessageSquareTextIcon, PaletteIcon, UserRoundIcon } from "lucide-react"
+import { BellIcon, LaptopIcon, LockIcon, MessageSquareTextIcon, PaletteIcon, UserRoundIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export const SETTINGS_SECTIONS = [
@@ -11,6 +11,7 @@ export const SETTINGS_SECTIONS = [
   { href: "/settings/chats", label: "Chats", icon: MessageSquareTextIcon },
   { href: "/settings/notifications", label: "Notifications", icon: BellIcon },
   { href: "/settings/privacy", label: "Privacy", icon: LockIcon },
+  { href: "/settings/devices", label: "Devices", icon: LaptopIcon },
 ]
 
 export function SettingsNav() {

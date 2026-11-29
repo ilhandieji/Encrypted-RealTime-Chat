@@ -24,7 +24,10 @@ function setup(rows: { mine?: string; theirs?: string } = {}, user = target) {
   const row = (status?: string) =>
     status ? { userId: 'x', status, since: new Date() } : null;
   const prisma = {
-    user: { findUnique: vi.fn().mockResolvedValue(user) },
+    user: {
+      findUnique: vi.fn().mockResolvedValue(user),
+      findMany: vi.fn().mockResolvedValue([user, { ...user, id: 'u1' }]),
+    },
     contact: {
       findUnique: vi
         .fn()
@@ -34,7 +37,19 @@ function setup(rows: { mine?: string; theirs?: string } = {}, user = target) {
     },
     $transaction: vi.fn((ops: unknown[]) => Promise.all(ops)),
   };
-  return { prisma, contacts: new ContactsService(prisma as never) };
+  const presence = {
+    isOnline: vi.fn().mockResolvedValue(false),
+    onlineAmong: vi.fn().mockResolvedValue(new Set()),
+  };
+  const realtime = { toUsers: vi.fn() };
+  return {
+    prisma,
+    contacts: new ContactsService(
+      prisma as never,
+      presence as never,
+      realtime as never,
+    ),
+  };
 }
 
 describe('ContactsService.sendRequest', () => {

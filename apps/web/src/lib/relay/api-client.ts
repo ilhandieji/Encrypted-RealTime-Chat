@@ -1,23 +1,22 @@
 import { ApiError, apiFetch } from "@/lib/api"
-import { env } from "@/lib/env"
-import { RelayError, type RelayClient, type RelayEvent, type RelayListener } from "./client"
-import type { Bootstrap, Contact, Me, PresencePreference, PrivacySettings, ProfilePatch, User } from "./types"
+import { RelayError, type RelayClient, type RelayEvent, type RelayListener, type SendMessageInput } from "./client"
+import { ConversationEngine } from "./conversations"
+import { connectSocket } from "./socket"
+import type { Bootstrap, Chat, Contact, Me, PresencePreference, PrivacySettings, ProfilePatch, User } from "./types"
 
 const CODES: Record<number, RelayError["code"]> = { 400: "VALIDATION", 403: "FORBIDDEN", 404: "NOT_FOUND", 409: "CONFLICT" }
 
-/** Calls the API and turns its errors into RelayError, whose message the UI shows. */
-async function call<T>(path: string, init?: Parameters<typeof apiFetch>[1]): Promise<T> {
+/** Turns API errors into RelayError, whose message the UI shows. */
+async function relay<T>(promise: Promise<T>): Promise<T> {
   try {
-    return await apiFetch<T>(path, init)
+    return await promise
   } catch (error) {
     if (error instanceof ApiError && CODES[error.status]) throw new RelayError(CODES[error.status]!, error.message)
     throw error
   }
 }
 
-// Every call that has no API endpoint yet fails the same way (see BACKEND_ROADMAP.md).
-const notImplemented = (name: string) => () =>
-  Promise.reject(new RelayError("NOT_FOUND", `${name}: not implemented yet (API ${env.apiUrl})`))
+const call = <T,>(path: string, init?: Parameters<typeof apiFetch>[1]) => relay(apiFetch<T>(path, init))
 
 /**
  * Talks to the NestJS API with `apiFetch` (httpOnly cookies, automatic refresh).
@@ -37,6 +36,32 @@ export class ApiRelayClient implements RelayClient {
     for (const listener of this.listeners) listener(event)
   }
 
+  private readonly conversations = new ConversationEngine((event) => this.emit(event))
+
+  private socketStarted = false
+  private socket?: ReturnType<typeof connectSocket>
+
+  // Server pushes turn into the same RelayEvents the store already handles.
+  private startRealtime() {
+    if (this.socketStarted) return
+    this.socketStarted = true
+    const socket = (this.socket = connectSocket({
+      typing: (data: { conversationId: string; payload: string }) => this.conversations.receiveTyping(data.conversationId, data.payload),
+      ready: () => void this.conversations.pollNow(),
+      envelopes: () => void this.conversations.pollNow(),
+      conversations: () => void this.conversations.refreshNow(),
+      contact: (data: { removed?: string; contact?: Contact; user?: User }) => {
+        if (data.removed) return this.emit({ type: "contact.removed", userId: data.removed })
+        if (data.user) this.emit({ type: "user.upserted", user: data.user })
+        if (data.contact) this.emit({ type: "contact.upserted", contact: data.contact })
+      },
+      user: (user: User) => this.emit({ type: "user.upserted", user }),
+      me: (me: Me) => this.emit({ type: "me.updated", me }),
+      presence: (data: { userId: string; presence: User["presence"]; lastSeenAt: string | null }) => this.emit({ type: "presence", ...data }),
+    }))
+    this.conversations.setSignalTransport((conversationId, payload) => socket.emit("typing", { conversationId, payload }))
+  }
+
   // Contact routes answer with my row + the other user as I may see them.
   private async saveContact(path: string, init: Parameters<typeof apiFetch>[1]) {
     const { contact, user } = await call<{ contact: Contact; user: User }>(path, init)
@@ -50,28 +75,46 @@ export class ApiRelayClient implements RelayClient {
     this.emit({ type: "contact.removed", userId })
   }
 
-  // Phase 1 — profile and privacy
-  bootstrap = () => call<Bootstrap>("/me/bootstrap")
+  // Phase 1 — profile and privacy (+ Phase 4: conversations and the local history)
+  async bootstrap(): Promise<Bootstrap> {
+    const account = await call<Bootstrap>("/me/bootstrap")
+    const local = await this.conversations.load(account.me.id, account.privacy.readReceipts)
+    this.startRealtime()
+    const users = new Map([...local.users, ...account.users].map((u) => [u.id, u]))
+    return { ...account, users: [...users.values()], chats: local.chats, messages: local.messages }
+  }
   updateProfile = (patch: ProfilePatch) => call<Me>("/me", { method: "PATCH", json: patch })
   setPresence = (preference: PresencePreference) => call<Me>("/me/presence", { method: "PATCH", json: { preference } })
-  updatePrivacy = (patch: Partial<PrivacySettings>) => call<PrivacySettings>("/me/privacy", { method: "PATCH", json: patch })
+  async updatePrivacy(patch: Partial<PrivacySettings>) {
+    const privacy = await call<PrivacySettings>("/me/privacy", { method: "PATCH", json: patch })
+    this.conversations.setReadReceipts(privacy.readReceipts)
+    return privacy
+  }
 
-  // Phase 5 — realtime
-  setTyping() {}
+  // The socket joins its device's room only if the session already had a device when it
+  // connected; after the first sign-in the device appears later, so reconnect once.
+  deviceReady() {
+    this.socket?.disconnect().connect()
+    void this.conversations.pollNow()
+  }
 
-  // Phase 4 — encrypted conversations
-  sendMessage = notImplemented("sendMessage")
-  editMessage = notImplemented("editMessage")
-  deleteMessage = notImplemented("deleteMessage")
-  toggleReaction = notImplemented("toggleReaction")
-  markRead = notImplemented("markRead")
-  openDirectChat = notImplemented("openDirectChat")
-  createGroup = notImplemented("createGroup")
-  leaveOrDeleteChat = notImplemented("leaveOrDeleteChat")
+  // Phase 5 — realtime (encrypted typing signal over the socket)
+  setTyping = (chatId: string, isTyping: boolean) => this.conversations.setTyping(chatId, isTyping)
 
-  // Phase 6 — stored on the device
-  updateChatFlags = notImplemented("updateChatFlags")
-  markUnread = notImplemented("markUnread")
+  // Phase 4 — end-to-end encrypted conversations (see conversations.ts)
+  sendMessage = ({ chatId, body, clientId, replyToId }: SendMessageInput) => relay(this.conversations.sendMessage(chatId, body, clientId, replyToId))
+  editMessage = (messageId: string, body: string) => relay(this.conversations.editMessage(messageId, body))
+  deleteMessage = (messageId: string) => relay(this.conversations.deleteMessage(messageId))
+  toggleReaction = (messageId: string, emoji: string) => relay(this.conversations.toggleReaction(messageId, emoji))
+  markRead = (chatId: string) => this.conversations.markRead(chatId)
+  openDirectChat = (userId: string) => relay(this.conversations.openDirect(userId))
+  createGroup = ({ title, memberIds }: { title: string; memberIds: string[] }) => relay(this.conversations.createGroup(title, memberIds))
+  leaveOrDeleteChat = (chatId: string) => relay(this.conversations.leaveOrDelete(chatId))
+  // Stored only on this device
+  updateChatFlags = (chatId: string, flags: Partial<Pick<Chat, "pinned" | "muted" | "archived">>) => this.conversations.updateChatFlags(chatId, flags)
+  markUnread = (chatId: string) => this.conversations.markUnread(chatId)
+  // Phase 6 — disappearing messages (an encrypted setting every device enforces)
+  setDisappearing = (chatId: string, seconds: number | null) => relay(this.conversations.setDisappearing(chatId, seconds))
 
   // Phase 2 — contacts
   sendContactRequest = (username: string) => this.saveContact("/contacts/requests", { method: "POST", json: { username } })

@@ -10,7 +10,7 @@ The two apps deploy **independently**. Vercel hosts only Next.js; the NestJS API
 | `NODE_ENV` | api | `development` | — | — | `production` (set in image) |
 | `PORT` | api | `4000` | — | — | provided by the platform |
 | `DATABASE_URL` | api | `.env` | — | — | managed PostgreSQL URL |
-| `REDIS_URL` | api | `.env` | — | — | managed Redis URL (when used) |
+| `REDIS_URL` | api | `.env` (Valkey) | — | — | managed Redis/Valkey URL — needed for presence and Socket.IO across several instances |
 | `JWT_ACCESS_SECRET` | api | `.env` (generated) | — | — | secret, `openssl rand -hex 32` |
 | `WEB_URL` | api | `http://localhost:3000` | — | — | production web URL (OAuth redirects back here) |
 | `API_PUBLIC_URL` | api | `http://localhost:4000` | — | — | public API origin (OAuth callback URLs) |
@@ -63,3 +63,17 @@ Once migrations exist, run `prisma migrate deploy` **before** the new version st
 
 1. move `prisma` to `dependencies` and use the pre-deploy command `npx prisma migrate deploy`, or
 2. run `prisma migrate deploy` from CI against the production database.
+
+## WebSockets
+
+The API serves Socket.IO at `/api/v1/socket` (WebSocket transport). The host must allow WebSocket upgrades (Railway does). With more than one instance set `REDIS_URL`; sticky sessions are not needed because the browser uses the WebSocket transport directly.
+
+## Production checklist
+
+- **Migrations**: the API image has no Prisma CLI. Run `pnpm --filter @relay/api run prisma:deploy` as the release step (from CI or a one-off job with the repo), before the new image takes traffic.
+- **Secrets**: `JWT_ACCESS_SECRET` (new random value), `DATABASE_URL`, `REDIS_URL`, OAuth keys — on the backend host only.
+- **Domains**: web and API under one parent domain over HTTPS, `COOKIE_DOMAIN=.yourdomain`, `CORS_ORIGINS` = the web origin(s), `WEB_URL` and `API_PUBLIC_URL` set; OAuth callback URLs point to the API.
+- **Web build**: `NEXT_PUBLIC_API_URL` must be the final https API URL at build time — the Content-Security-Policy allows network access only to that origin (and its `wss:` socket), and adds `upgrade-insecure-requests` for https.
+- **Swagger** is off when `NODE_ENV=production`.
+- **Dependencies**: keep the `packageExtensions` entry for `ts-mls` in `pnpm-workspace.yaml` until the library declares `@noble/hashes` itself.
+- Before real users: the independent review listed in `docs/security-review.md`.

@@ -37,3 +37,42 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+
+  # End-to-end tests against real PostgreSQL and Valkey (service containers).
+  # They exercise auth cookies, contacts, devices/KeyPackages, encrypted delivery
+  # (with a real MLS client) and Socket.IO.
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: relay
+          POSTGRES_PASSWORD: relay
+          POSTGRES_DB: relay
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U relay" --health-interval 5s --health-timeout 5s --health-retries 10
+      valkey:
+        image: valkey/valkey:9-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "valkey-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://relay:relay@127.0.0.1:5432/relay
+      REDIS_URL: redis://127.0.0.1:6379
+      CORS_ORIGINS: http://localhost:3000
+      # Test-only secret, never used outside CI.
+      JWT_ACCESS_SECRET: ci-only-test-secret-0123456789abcdef0123456789abcdef
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Same command production uses to apply migrations.
+      - run: pnpm --filter @relay/api run prisma:deploy
+      - run: pnpm --filter @relay/api run test:e2e

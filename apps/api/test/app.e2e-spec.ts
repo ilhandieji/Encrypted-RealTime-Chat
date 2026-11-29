@@ -24,6 +24,17 @@ describe('Health (e2e)', () => {
   it('GET /api/v1/health is ok', () =>
     request(app.getHttpServer()).get('/api/v1/health').expect(200));
 
+  it('sends security headers and a request id, and forbids caching', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/v1/health')
+      .expect(200);
+    expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['strict-transport-security']).toBeDefined();
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-powered-by']).toBeUndefined();
+  });
+
   it('GET /api/v1/health/ready reaches the database', () =>
     request(app.getHttpServer())
       .get('/api/v1/health/ready')

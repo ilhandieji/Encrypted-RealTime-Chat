@@ -47,6 +47,7 @@ pnpm dev
 ## Documentation
 
 - [Privacy model](docs/privacy-model.md) — E2EE (MLS), what the server stores and never stores
+- [Security review](docs/security-review.md) — internal review, known limitations, checklist for an external audit
 - [Backend roadmap](BACKEND_ROADMAP.md) — every frontend feature the API still needs, in phases
 - [Architecture](docs/architecture.md)
 - [Setup guide](docs/setup-guide.md)

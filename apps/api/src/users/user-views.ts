@@ -49,12 +49,16 @@ export const toPrivacy = (user: User) => ({
  * Another user as seen by someone with relationship `status` to them.
  * Only friends see the bio and presence; last seen is hidden when the owner chose "nobody".
  */
-export const toUserFor = (user: User, status: ContactStatus | null) => {
+export const toUserFor = (
+  user: User,
+  status: ContactStatus | null,
+  online = false, // is one of their sockets connected right now?
+) => {
   if (status !== 'friend') return toPublicUser(user);
   return {
     ...toPublicUser(user),
     about: user.about,
-    presence: presenceOf(user),
+    presence: online ? presenceOf(user) : ('offline' as const),
     lastSeenAt:
       user.lastSeenVisibility === 'nobody'
         ? null

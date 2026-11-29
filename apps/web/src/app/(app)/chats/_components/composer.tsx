@@ -24,6 +24,7 @@ interface ComposerProps {
 export function Composer({ chatId, placeholder, mode, modeAuthor, onClearMode }: ComposerProps) {
   const draft = useRelayStore((s) => s.drafts[chatId] ?? "")
   const setDraft = useRelayStore((s) => s.setDraft)
+  const setTyping = useRelayStore((s) => s.setTyping)
   const sendMessage = useRelayStore((s) => s.sendMessage)
   const editMessage = useRelayStore((s) => s.editMessage)
   const enterToSend = useSettingsStore((s) => s.enterToSend)
@@ -42,8 +43,9 @@ export function Composer({ chatId, placeholder, mode, modeAuthor, onClearMode }:
   }, [chatId, mode])
 
   function update(value: string) {
-    if (editing) setEditText(value)
-    else setDraft(chatId, value)
+    if (editing) return setEditText(value)
+    setDraft(chatId, value)
+    setTyping(chatId, value.trim().length > 0)
   }
 
   function clearMode() {

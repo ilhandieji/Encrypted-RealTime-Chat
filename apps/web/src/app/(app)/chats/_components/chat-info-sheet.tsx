@@ -1,7 +1,8 @@
 "use client"
 
 import { useMemo } from "react"
-import { BellOffIcon, CrownIcon } from "lucide-react"
+import { BellOffIcon, CrownIcon, TimerIcon } from "lucide-react"
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Switch } from "@/components/ui/switch"
 import { UserAvatar } from "@/components/relay/user-avatar"
@@ -10,7 +11,7 @@ import { useChatIdentity } from "@/hooks/use-relay"
 import { useRelayStore } from "@/stores/relay-store"
 import { formatJoined } from "@/lib/format"
 import { runAction } from "@/lib/run-action"
-import type { Chat, User } from "@/lib/relay/types"
+import { type Chat, DISAPPEARING_OPTIONS, type User } from "@/lib/relay/types"
 
 interface ChatInfoSheetProps {
   chat: Chat
@@ -21,6 +22,10 @@ interface ChatInfoSheetProps {
 export function ChatInfoSheet({ chat, open, onOpenChange }: ChatInfoSheetProps) {
   const identity = useChatIdentity(chat)
   const setChatFlags = useRelayStore((s) => s.setChatFlags)
+  const setDisappearing = useRelayStore((s) => s.setDisappearing)
+  const meId = useRelayStore((s) => s.me?.id)
+  // In groups only the owner sets the timer.
+  const canSetTimer = chat.kind === "direct" || chat.ownerId === meId
   if (!identity) return null
 
   return (
@@ -45,6 +50,28 @@ export function ChatInfoSheet({ chat, open, onOpenChange }: ChatInfoSheetProps) 
             </span>
             <Switch checked={chat.muted} onCheckedChange={(muted) => void runAction(setChatFlags(chat.id, { muted }))} />
           </label>
+          <div className="mt-2 flex items-center gap-3 rounded-2xl bg-muted/60 p-4">
+            <TimerIcon className="size-5 text-muted-foreground" />
+            <label htmlFor="disappearing" className="flex-1">
+              <span className="block font-medium">Disappearing messages</span>
+              <span className="block text-xs text-muted-foreground">
+                {canSetTimer ? "New messages are deleted from every device after this time" : "Only the group owner can change this"}
+              </span>
+            </label>
+            <NativeSelect
+              id="disappearing"
+              value={String(chat.disappearingSeconds ?? "")}
+              disabled={!canSetTimer}
+              onChange={(event) => void runAction(setDisappearing(chat.id, event.target.value ? Number(event.target.value) : null))}
+            >
+              <NativeSelectOption value="">Off</NativeSelectOption>
+              {DISAPPEARING_OPTIONS.map((seconds) => (
+                <NativeSelectOption key={seconds} value={seconds}>
+                  {seconds === 3600 ? "1 hour" : seconds === 86_400 ? "1 day" : "1 week"}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </div>
         </div>
       </SheetContent>
     </Sheet>

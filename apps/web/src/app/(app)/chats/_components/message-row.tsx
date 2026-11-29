@@ -8,6 +8,7 @@ import {
   PencilIcon,
   ReplyIcon,
   SmilePlusIcon,
+  TimerIcon,
   Trash2Icon,
   type LucideIcon,
 } from "lucide-react"
@@ -222,6 +223,7 @@ export const MessageRow = memo(function MessageRow(props: MessageRowProps) {
         )}
         <span className="ms-auto flex translate-y-0.5 items-center gap-1 text-[0.6875rem] tabular-nums opacity-70 select-none">
           {message.editedAt && !message.deletedAt && <span>edited</span>}
+          {message.expiresAt && <TimerIcon aria-label="Disappearing message" className="size-3" />}
           <time dateTime={message.createdAt}>{formatMessageTime(message.createdAt)}</time>
           {own && !message.deletedAt && <DeliveryStatus status={message.status} className="opacity-100" />}
         </span>

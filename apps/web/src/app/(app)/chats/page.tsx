@@ -1,3 +1,4 @@
+import { LockIcon } from "lucide-react"
 import { RelayLogo } from "@/components/relay/app-shell/relay-logo"
 
 // Shown on desktop next to the list when no conversation is selected.
@@ -11,6 +12,9 @@ export default function ChatsIndexPage() {
           Pick a conversation from the list, or start a new one. Messages arrive in real time.
         </p>
       </div>
+      <p className="mt-6 flex max-w-sm items-center gap-1.5 text-xs text-muted-foreground">
+        <LockIcon className="size-3.5 shrink-0" /> End-to-end encrypted. Your history is stored only on this device.
+      </p>
     </div>
   )
 }

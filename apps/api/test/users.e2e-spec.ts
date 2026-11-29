@@ -114,6 +114,18 @@ describe('Me and users (e2e)', () => {
     await a.agent.get('/api/v1/users/does.not.exist').expect(404);
   });
 
+  it('export contains my account data, no messages, no other emails', async () => {
+    const { agent, email } = await signedIn();
+    const res = await agent.get('/api/v1/me/export').expect(200);
+    expect(res.body.profile.email).toBe(email);
+    expect(res.body.sessions).toEqual([
+      expect.objectContaining({ current: true }),
+    ]);
+    expect(res.body).toHaveProperty('devices');
+    expect(res.body).not.toHaveProperty('messages');
+    expect(JSON.stringify(res.body)).not.toMatch(/passwordHash|refreshHash/);
+  });
+
   it('bootstrap returns me, privacy and empty lists', async () => {
     const { agent } = await signedIn();
     const res = await agent.get('/api/v1/me/bootstrap').expect(200);

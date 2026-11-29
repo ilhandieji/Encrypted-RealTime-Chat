@@ -10,15 +10,31 @@ import { UserAvatar } from "@/components/relay/user-avatar"
 import { useRelayStore } from "@/stores/relay-store"
 import { useSettingsStore } from "@/stores/settings-store"
 import { formatJoined } from "@/lib/format"
+import { apiFetch } from "@/lib/api"
+import { runAction } from "@/lib/run-action"
 import { SettingRow, SettingsSection } from "./settings-ui"
 
 export function AccountSettings() {
   const me = useRelayStore((s) => s.me)!
   const [confirmReset, setConfirmReset] = useState(false)
 
-  function exportData() {
-    const { me, users, contacts, chats, messages } = useRelayStore.getState()
-    const data = { exportedAt: new Date().toISOString(), me, users, contacts, chats, messages, settings: useSettingsStore.getState() }
+  // What the server knows about me + what only this device has (the messages).
+  async function exportData() {
+    const account = await runAction(apiFetch<object>("/me/export"))
+    if (!account) return
+    const { me, users, chats, messages } = useRelayStore.getState()
+    const { accent, textSize, wallpaper, enterToSend, notifications, privacy } = useSettingsStore.getState()
+    const data = {
+      exportedAt: new Date().toISOString(),
+      account,
+      thisDevice: {
+        note: "Your message history exists only on your devices. This is the history of this browser.",
+        users,
+        chats,
+        messages,
+        settings: { accent, textSize, wallpaper, enterToSend, notifications, privacy },
+      },
+    }
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }))
     const link = Object.assign(document.createElement("a"), { href: url, download: `relay-export-${me?.username}.json` })
     link.click()
@@ -48,8 +64,8 @@ export function AccountSettings() {
       </SettingsSection>
 
       <SettingsSection title="Your data">
-        <SettingRow label="Export my data" description="Download your profile, contacts, chats and settings as a JSON file.">
-          <Button variant="outline" onClick={exportData}>
+        <SettingRow label="Export my data" description="A JSON file with everything the server stores about you, plus the message history of this device (the server has none).">
+          <Button variant="outline" onClick={() => void exportData()}>
             <DownloadIcon /> Export
           </Button>
         </SettingRow>

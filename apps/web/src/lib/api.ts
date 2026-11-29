@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    /** The full JSON error body (some errors carry extra fields). */
+    public readonly data: unknown = null,
   ) {
     super(message)
   }
@@ -15,7 +17,7 @@ const NO_REFRESH = ["/auth/refresh", "/auth/login", "/auth/register", "/auth/log
 
 // Several requests may get 401 at the same moment; they share one refresh call.
 let refreshing: Promise<boolean> | null = null
-function refreshSession() {
+export function refreshSession() {
   refreshing ??= fetch(`${env.apiUrl}/auth/refresh`, { method: "POST", credentials: "include" })
     .then((response) => response.ok)
     .catch(() => false)
@@ -45,7 +47,7 @@ export async function apiFetch<T>(path: string, init: RequestInit & { json?: unk
   if (!response.ok) {
     const data = (await response.json().catch(() => null)) as { message?: string | string[] } | null
     const message = Array.isArray(data?.message) ? data.message[0] : data?.message
-    throw new ApiError(response.status, message ?? "Something went wrong. Please try again.")
+    throw new ApiError(response.status, message ?? "Something went wrong. Please try again.", data)
   }
   return (response.status === 204 ? undefined : await response.json()) as T
 }

@@ -27,6 +27,11 @@ import { RegisterDto } from './dto/register.dto.js';
 import { OAuthService } from './oauth/oauth.service.js';
 import { type SessionMeta, SessionService } from './session.service.js';
 import { TokenService } from './token.service.js';
+import {
+  RealtimeService,
+  sessionRoom,
+  userRoom,
+} from '../realtime/realtime.service.js';
 
 const meta = (req: Request): SessionMeta => ({
   userAgent: req.headers['user-agent']?.slice(0, 300),
@@ -49,6 +54,7 @@ export class AuthController {
     private readonly cookies: AuthCookies,
     private readonly oauth: OAuthService,
     private readonly config: ConfigService,
+    private readonly realtime: RealtimeService,
   ) {}
 
   // Creates a session for this device and writes the cookies.
@@ -112,7 +118,9 @@ export class AuthController {
   @HttpCode(204)
   async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
     const token = cookie(req, REFRESH_COOKIE);
-    if (token) await this.sessions.revokeByToken(token);
+    const sessionId = token ? await this.sessions.revokeByToken(token) : null;
+    // Open sockets of this browser close too.
+    if (sessionId) this.realtime.disconnect(sessionRoom(sessionId));
     this.cookies.clearSession(res);
   }
 
@@ -125,6 +133,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: Response,
   ) {
     await this.sessions.revokeAll(user.id);
+    this.realtime.disconnect(userRoom(user.id));
     this.cookies.clearSession(res);
   }
 

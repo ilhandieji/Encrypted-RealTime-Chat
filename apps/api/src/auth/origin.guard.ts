@@ -23,6 +23,9 @@ export class OriginGuard implements CanActivate {
   }
 
   canActivate(context: ExecutionContext): boolean {
+    // APP_GUARD also runs for WebSocket messages; their Origin is checked once, at
+    // the handshake (RealtimeGateway.handleConnection).
+    if (context.getType() !== 'http') return true;
     const request = context.switchToHttp().getRequest<Request>();
     const origin = request.headers.origin;
     if (SAFE_METHODS.has(request.method) || !origin) return true;

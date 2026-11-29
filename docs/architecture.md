@@ -59,10 +59,12 @@ Rules:
 
 Messages are encrypted on the device with MLS (`ts-mls`); the API only stores public keys, routes encrypted envelopes and deletes them after delivery. History lives in the browser (IndexedDB). Details and threat model: [privacy-model.md](privacy-model.md); build order: [BACKEND_ROADMAP.md](../BACKEND_ROADMAP.md).
 
-## Realtime architecture (planned, not implemented)
+## Realtime (Socket.IO)
 
-- Socket.IO gateways run inside the NestJS process — this is why the API must be a long-running server and cannot run as Vercel serverless functions.
-- With more than one API instance, the Socket.IO Redis adapter fans events out across instances; Redis also holds presence.
+- The gateway runs inside the NestJS process (`src/realtime/`), path `/api/v1/socket` — another reason the API is a long-running server, not serverless.
+- Authentication is the same httpOnly `relay_access` cookie as HTTP, checked at the handshake together with the `Origin` header.
+- Sockets only carry small notifications (`envelopes`, `conversations`, `contact`, `user`, `me`, `presence`) and encrypted typing signals; message content still travels as encrypted envelopes over HTTP.
+- With more than one API instance, the Socket.IO Redis adapter (Valkey) fans events out across instances; Valkey also holds presence (sorted sets with a 30 s heartbeat).
 - BullMQ (on Redis) for background jobs is a later phase.
 
 ## Infrastructure responsibilities

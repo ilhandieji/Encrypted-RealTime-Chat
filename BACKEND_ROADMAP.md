@@ -33,19 +33,19 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 
 | Method | Runs | Backend part | Phase | Status |
 |---|---|---|---|---|
-| `bootstrap` | server + client | `GET /me/bootstrap`: me, privacy, contacts, related users, conversations, my devices. History comes from local storage | 1 ✅, 2 ✅ → 4 | ⏳ |
-| `subscribe` | server | Socket.IO: "envelopes waiting", presence, contact and conversation changes | 5 | ⏳ |
-| `sendMessage` | E2EE | encrypt locally → `POST /conversations/:id/messages` (fan-out to every member device) | 4 | ⏳ |
-| `editMessage` | E2EE | encrypted "edit" control message; only the author's devices accept it | 4 | ⏳ |
-| `deleteMessage` | E2EE | encrypted "delete" control message; each device removes its copy | 4 | ⏳ |
-| `toggleReaction` | E2EE | encrypted "reaction" control message | 4 | ⏳ |
-| `markRead` | E2EE + client | local unread reset; encrypted read receipt only if both users enabled read receipts | 4 | ⏳ |
-| `setTyping` | E2EE | ephemeral encrypted signal over the socket, never stored | 5 | ⏳ |
-| `openDirectChat` | server + E2EE | `POST /conversations/direct` (idempotent) + MLS group creation with Welcome envelopes | 4 | ⏳ |
-| `createGroup` | server + E2EE | `POST /conversations/groups` + MLS group creation with Welcome envelopes | 4 | ⏳ |
-| `updateChatFlags` | client | pinned / muted / archived are stored on the device | 6 | ⏳ |
-| `markUnread` | client | stored on the device | 6 | ⏳ |
-| `leaveOrDeleteChat` | server + E2EE | group: MLS commit removing my devices + `DELETE /conversations/:id/members/me`; direct: hide locally | 4 | ⏳ |
+| `bootstrap` | server + client | `GET /me/bootstrap` (me, privacy, contacts) + `GET /conversations` + the local encrypted history | 1–4 | ✅ |
+| `subscribe` | server | Socket.IO: "envelopes waiting", presence, contact and conversation changes | 5 | ✅ |
+| `sendMessage` | E2EE | encrypt locally → `POST /conversations/:id/messages` (fan-out to every member device) | 4 | ✅ |
+| `editMessage` | E2EE | encrypted "edit" control message; only the author's devices accept it | 4 | ✅ |
+| `deleteMessage` | E2EE | encrypted "delete" control message; each device removes its copy | 4 | ✅ |
+| `toggleReaction` | E2EE | encrypted "reaction" control message | 4 | ✅ |
+| `markRead` | E2EE + client | local unread reset; encrypted read receipt only if both users enabled read receipts | 4 | ✅ |
+| `setTyping` | E2EE | ephemeral encrypted signal over the socket, never stored | 5 | ✅ |
+| `openDirectChat` | server + E2EE | `POST /conversations/direct` (idempotent) + MLS group creation with Welcome envelopes | 4 | ✅ |
+| `createGroup` | server + E2EE | `POST /conversations/groups` + MLS group creation with Welcome envelopes | 4 | ✅ |
+| `updateChatFlags` | client | pinned / muted / archived are stored on the device | 4 | ✅ |
+| `markUnread` | client | stored on the device | 4 | ✅ |
+| `leaveOrDeleteChat` | server + E2EE | group: MLS commit removing my devices + `DELETE /conversations/:id/members/me`; direct: hide locally | 4 | ✅ |
 | `sendContactRequest` | server | `POST /contacts/requests` | 2 | ✅ |
 | `respondToRequest` | server | `POST /contacts/requests/:userId/accept` or `/decline` | 2 | ✅ |
 | `removeContact` | server | `DELETE /contacts/:userId` | 2 | ✅ |
@@ -59,17 +59,17 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 
 | `RelayEvent` | Produced by | Phase | Status |
 |---|---|---|---|
-| `message.created` | the client, after decrypting a new message envelope | 4 (polling) → 5 (push) | ⏳ |
-| `message.updated` | the client, after decrypting an edit / delete / reaction | 4 → 5 | ⏳ |
-| `message.status` | sent = API accepted; delivered = recipient devices acked the envelope (server event); read = decrypted read receipt | 4 → 5 | ⏳ |
-| `chat.upserted` | server event (conversation created, member joined/left) + local changes | 5 | ⏳ |
-| `chat.removed` | server event (removed from conversation) or local hide | 5 | ⏳ |
-| `typing` | the client, after decrypting an ephemeral typing signal | 5 | ⏳ |
-| `presence` | server event (online/away/dnd/offline, filtered by privacy) | 5 | ⏳ |
-| `user.upserted` | server event (a contact changed their profile) | 5 | ⏳ |
-| `contact.upserted` | server event (request, accept, block) | 5 | ⏳ |
-| `contact.removed` | server event (remove, cancel, decline, unblock) | 5 | ⏳ |
-| `me.updated` | server event (my profile/presence/privacy changed on another device) | 5 | ⏳ |
+| `message.created` | the client, after decrypting an envelope it was told about by push | 4–5 | ✅ |
+| `message.updated` | the client, after decrypting an edit / delete / reaction | 4–5 | ✅ |
+| `message.status` | sent = API accepted; delivered = encrypted delivery receipt (`recv`) from a device of every other member; read = encrypted read receipt (only if both share receipts) | 4–5 | ✅ |
+| `chat.upserted` | server event (conversation created, member joined/left) + local changes | 5 | ✅ |
+| `chat.removed` | server event (removed from conversation) or local hide | 5 | ✅ |
+| `typing` | the client, after decrypting an ephemeral typing signal | 5 | ✅ |
+| `presence` | server event (online/away/dnd/offline, filtered by privacy) | 5 | ✅ |
+| `user.upserted` | server event (a contact changed their profile) | 5 | ✅ |
+| `contact.upserted` | server event (request, accept, block) | 5 | ✅ |
+| `contact.removed` | server event (remove, cancel, decline, unblock) | 5 | ✅ |
+| `me.updated` | server event (my profile/presence/privacy changed on another device) | 5 | ✅ |
 
 ### UI features outside the client interface
 
@@ -78,14 +78,14 @@ Relay is **privacy-first and end-to-end encrypted**. Read [docs/privacy-model.md
 | Sign up, sign in, sign out, Google, GitHub | `(auth)/*`, `stores/auth-store.ts` | server | ✅ 0 |
 | Privacy: who sees last seen, who may send requests | `settings/privacy` | server | ✅ 1 |
 | Find a user by username | `add-contact-dialog.tsx` | server (no email in the result; blocked users look unknown) | ✅ 1–2 |
-| Group info: members, owner | `chat-info-sheet.tsx` | server (membership) + client (names) | 4 |
-| Message history, older messages | `message-list.tsx` | client (IndexedDB) | 4 |
-| Search "chats and messages" | `chat-list.tsx` | client | 6 |
-| Dashboard weekly activity | `dashboard/weekly-activity.tsx` | client | 6 |
-| Export my data | `settings/account` | client (local history) + `GET /me/export` (account data only) | 6 |
-| Desktop notifications | `notification-bridge.tsx` | client (from decrypted messages) | 5 |
-| Device list, safety numbers, "new device" warnings | **new UI needed** | server (devices) + client (fingerprints) | 3 |
-| "History is stored only on this device" notice | **new UI needed** | client | 4 |
+| Group info: members, owner | `chat-info-sheet.tsx` | server (membership) + client (title inside MLS) | ✅ 4 |
+| Message history | `message-list.tsx` | client (encrypted IndexedDB) | ✅ 4 |
+| Search "chats and messages" | `chat-list.tsx` | client (all local messages, highlighted) | ✅ 6 |
+| Dashboard weekly activity | `dashboard/weekly-activity.tsx` | client (local history) | ✅ 6 |
+| Export my data | `settings/account` | client (local history) + `GET /me/export` (account data only) | ✅ 6 |
+| Desktop notifications | `notification-bridge.tsx` | client (from decrypted messages, now instant) | ✅ 5 |
+| Device list, safety numbers, "new device" warnings | `settings/devices`, `user-profile-panel.tsx` | server (devices) + client (fingerprints) | ✅ 3 |
+| "History is stored only on this device" notice | `chats/page.tsx`, `settings/devices` | client | ✅ 4 |
 | Change email | `settings/account` (read-only row) | server | 🔜 |
 
 Settings that stay on the device by design: theme, accent, text size, wallpaper, Enter-to-send, notification switches, chat flags (pinned, muted, archived), unread state.
@@ -102,11 +102,11 @@ You add it phase by phase in `apps/api/prisma/schema.prisma` (`pnpm --filter @re
 - Privacy: `readReceipts` (bool), `lastSeenVisibility` (everyone, contacts, nobody), `contactRequestsFrom` (everyone, nobody).
 - `email` is only ever returned to its owner.
 
-**`Device`**
+**`Device`** ✅ (stores `signaturePublicKey` instead of a full credential; the credential is inside each KeyPackage)
 - `userId`, `name` (from the browser, e.g. "Firefox on Linux"), `credential` (`Bytes`, MLS public credential / signature key), `createdAt`, `lastSeenAt`, `revokedAt?`.
 - A `Session` row points to the device it signed in on (`deviceId`), so revoking a device signs it out.
 
-**`KeyPackage`**
+**`KeyPackage`** ✅
 - `deviceId`, `data` (`Bytes`), `lastResort` (bool), `createdAt`. One-time packages are deleted when claimed; the last-resort one is reused when the pool is empty.
 
 **`Contact`** ✅ — one row per side: `ownerId`, `userId`, `status` (friend, incoming, outgoing, blocked), `since`; `@@id([ownerId, userId])`; both sides changed in one `$transaction`.
@@ -160,59 +160,80 @@ Nest ideas: `$transaction`, services using services.
 Done in: `apps/api/src/contacts/*` (`ContactsService`, `ContactsController`, `BlocksController`), migration `contacts`; `UsersService` uses `ContactsService` for block checks, friend-only profile fields and the bootstrap. Web: contact methods in `lib/relay/api-client.ts`; until sockets exist the client emits `user.upserted` / `contact.upserted` / `contact.removed` itself after each call, so the store works the same way it will in Phase 5.
 Not yet: the other side sees a change only after reloading (push comes in Phase 5); blocking does not hide conversations yet (they arrive in Phase 4).
 
-### Phase 3 — Devices and key directory ⏳ (server + web crypto)
+### Phase 3 — Devices and key directory ✅ (server + web crypto)
+
+Ciphersuite: **`MLS_256_XWING_AES256GCM_SHA512_Ed25519`** (X-Wing = X25519 + ML-KEM-768, post-quantum hybrid), via `ts-mls@1.6.4` on both sides.
 
 | Endpoint | Rules |
 |---|---|
-| `POST /devices` `{ name, credential, keyPackages[], lastResort }` | called on the first sign-in in a browser; links the current session to the device |
-| `GET /devices` | my devices (for the "your devices" list) |
-| `DELETE /devices/:id` | revoke: deletes its sessions, KeyPackages and queued envelopes; my other devices must remove it from groups (commit) |
-| `POST /devices/me/key-packages` `{ keyPackages[] }` | top up the pool (keep ~50; max 100) |
-| `GET /users/:userId/devices` | contacts only: device ids + credentials (for safety numbers) |
-| `POST /users/:userId/key-packages/claim` | contacts or conversation members only; returns one KeyPackage per active device and deletes it (last-resort is kept); rate-limited |
+| `POST /devices` `{ name, signaturePublicKey }` | first sign-in in a browser; max 10 active devices; links the current session to the device; a key can be registered only once (409) |
+| `POST /devices/:id/attach` `{ timestamp, signature }` | signing in again on a browser that has the keys: Ed25519 signature over `relay-device-attach:<user>:<device>:<timestamp>` (≤ 2 min old) links the new session |
+| `GET /devices` | my devices: name, added, last active, `current`, `keyPackageCount`, `hasLastResort` |
+| `DELETE /devices/:id` | revoke: deletes its sessions and KeyPackages, keeps the row (key can't come back); revoking the current device clears the cookies |
+| `POST /devices/:id/key-packages` `{ keyPackages[], lastResort? }` | only from a session of that device; ≤ 20 per request (JSON body limit), ≤ 100 in the pool; each one is **verified**: decodes as one MLS KeyPackage, right ciphersuite, credential `relay:<user>:<device>`, the device's signature key, valid signature, not expired |
+| `GET /users/:userId/devices` | friends (and yourself): device ids + public signature keys, for safety numbers |
+| `POST /users/:userId/key-packages/claim` | friends (and yourself); one KeyPackage per active device; one-time ones are deleted when handed out (race-safe), then the last-resort one is reused; 30/min |
 
-Web: add `ts-mls` (pinned), run it in a **Web Worker**, keep keys in **IndexedDB**; register the device after sign-in; "your devices" page; safety-number screen; warning when a contact's device list changes.
-Nest ideas: binary data (`Bytes`, base64url DTOs), ownership checks, rate limits per route, one-time resources (claim = delete in a transaction).
-
-### Phase 4 — Conversations and encrypted delivery ⏳ (server + E2EE)
+Web (done): `src/lib/crypto/` — `crypto.worker.ts` (all MLS work and private keys stay in a **Web Worker**), `vault.ts` (IndexedDB, secrets encrypted with a **non-extractable** AES-GCM key), `device-keys.ts` (device signature key, KeyPackages; private halves kept for Phase 4 by KeyPackageRef), `device-setup.ts` (register / attach / top up to 50 in batches of 20 after sign-in), `safety-number.ts` (60 digits, 5200× SHA-512 like Signal). UI: **Settings → Devices** (list, key fingerprints, remove), **Verify safety number** in a friend's profile with "verified" / "changed" states (remembered in `localStorage`).
+Tests: KeyPackage validator unit tests (valid, other device, other key, garbage, tampered, expired); e2e: register, upload, wrong keys, upload from another browser (403), friends-only directory, one-time claim then last-resort, attach with valid / forged / old signature, revoke.
+Not yet: "contact added a device" is only visible as a changed safety number (no push until Phase 5); groups must remove a revoked device by commit in Phase 4.
+### Phase 4 — Conversations and encrypted delivery ✅ (server + E2EE)
 
 | Endpoint | Rules |
 |---|---|
-| `POST /conversations/direct` `{ userId, groupId, welcome[] }` | friends only, not blocked; idempotent by `directKey`; stores Welcome envelopes for every invited device |
-| `POST /conversations/groups` `{ groupId, memberIds, welcome[] }` | 2–50 members, all my friends |
-| `GET /conversations` | my conversations: id, kind, groupId, epoch, members |
-| `POST /conversations/:id/commits` `{ epoch, commit, welcome[]? }` | member only; **accepted only if `epoch` = current epoch** (then epoch + 1), otherwise 409 → client fetches pending commits and retries; fan-out to all member devices |
-| `POST /conversations/:id/messages` `{ epoch, ciphertext, clientId }` | member only; ciphertext ≤ 64 KB; one envelope per member device except the sender; same `clientId` twice → stored once |
-| `DELETE /conversations/:id/members/me` | after my leave commit; group with no members is deleted |
-| `GET /envelopes?after=` | my device's queue, oldest first, max 100 |
-| `POST /envelopes/ack` `{ ids[] }` | delete them; tell senders "delivered" (Phase 5 push) |
-| scheduled job | delete envelopes past `expiresAt` (`@nestjs/schedule`) |
+| `POST /conversations` `{ kind, memberIds, groupId, epoch, welcome, deviceIds }` | contacts only (not blocked); direct = one other person, one chat per pair (409 returns the existing `conversationId`); group ≤ 50 people; the Welcome is checked to be an MLS Welcome of our ciphersuite and stored once per invited device |
+| `GET /conversations` | my conversations (id, kind, groupId, epoch, owner, member ids) + the users in them (no emails) |
+| `GET /conversations/:id/devices` | members' active devices (`desired`) and devices in the MLS group (`inGroup`), so clients can add new and remove revoked devices |
+| `POST /conversations/:id/commits` `{ epoch, commit, welcome?, added, removed }` | sender's device must be in the group; the commit must be an encrypted MLS commit **for this group and epoch**; only one commit per epoch wins (atomic update), the other gets 409 |
+| `POST /conversations/:id/messages` `{ payload }` | must be an encrypted MLS application message for this group (≤ 64 KB); one envelope per other device in the group; blocked direct chats → 403; 120/min |
+| `DELETE /conversations/:id/members/me` | leave a group (owner handed to the oldest member; empty group deleted); direct chats are deleted on the device only |
+| `GET /envelopes`, `POST /envelopes/ack` | this device's mailbox, oldest first; ack deletes; an hourly `@Cron` job deletes envelopes older than 30 days |
 
-Web: **local-first store** — history in IndexedDB, client-generated message ids, an outbox that retries, polling `GET /envelopes` every few seconds until Phase 5. Edits, deletions, reactions and read receipts are encrypted control messages; the receiving client validates them (e.g. only the author may edit). Show "history only on this device".
-Nest ideas: optimistic concurrency (epoch check), fan-out in a transaction, idempotency keys, scheduled jobs, e2e tests with two users and two devices each.
+Inside each MLS application message the client puts a JSON payload **signed with the sending device's key** (MLS hides which member sent a message; the receiver verifies the signature against that device's key in the group tree). Kinds: `msg`, `edit`, `del`, `react`, `read`, `meta` (group title and colour, from the owner only). Edits and deletions are accepted only from the original author.
 
-### Phase 5 — Realtime push and presence ⏳ (server)
+Web (done): `src/lib/relay/conversations.ts` (`ConversationEngine`: local-first history, polling every 3 s, send/edit/delete/react/read, group creation, **device sync** before sending), `src/lib/crypto/groups.ts` (MLS in the worker: create, join from Welcome, encrypt, process, commit add/remove, state saved in the vault), `src/lib/crypto/history.ts` (encrypted local chats + messages). Pinned / muted / archived / unread are kept on the device.
+Tests: e2e with a real MLS client in Node (`test/helpers/mls-client.ts`): two people exchange encrypted messages and the stored envelope contains no plaintext; one direct chat per pair; contacts only; garbage and cross-conversation messages refused; epoch race → 409 then catch-up; leaving a group. Manual interop: the browser and a Node peer chatted both ways (messages, read receipt, reaction, edit) with every signature verified, and 0 envelopes were left on the server.
+Not yet: a brand-new device joins existing chats only when another member next sends or opens them; "delivered" ticks and instant delivery need Phase 5; message search/stats run on local data in Phase 6.
+### Phase 5 — Realtime push and presence ✅ (server + web)
 
-- Socket.IO gateway (`@nestjs/websockets`, `@nestjs/platform-socket.io`); auth from the `relay_access` cookie with `TokenService` + session check; room `device:<id>` and `user:<id>`.
-- Valkey adapter (`@socket.io/redis-adapter`) so several API instances share rooms.
-- Server events: `envelopes.available` (the client then fetches and acks), `delivered` (to the sender's devices), presence, contact / conversation / profile changes → mapped to the `RelayEvent`s in the table above.
-- Ephemeral relay: `typing` carries an **encrypted** blob, forwarded to the other members' devices and never stored; rate-limited.
-- Presence: socket count per user in Valkey; `invisible` shows offline; `lastSeenAt` on last disconnect; sent only to people allowed by `lastSeenVisibility`.
-- Web: implement `subscribe()` and `setTyping()`, reconnect → refetch envelopes; notifications from decrypted messages.
-- Nest ideas: gateways, WebSocket auth, rooms, Redis pub/sub, `@nestjs/event-emitter`.
+- **Gateway** (`src/realtime/realtime.gateway.ts`, path `/api/v1/socket`): on connect it checks the `Origin` (cross-site WebSocket hijacking), the `relay_access` cookie (`TokenService`) and that the session still exists; the socket joins `user:<id>`, `device:<id>` and `session:<id>`. Logout closes that session's sockets, logout-all the user's, revoking a device its sockets.
+- **Pushes carry no content** (`RealtimeService`): `envelopes` (to recipient devices: fetch your mailbox now), `conversations` (created / someone left), `contact` (each side gets its own view, never an email), `user` (a friend's profile), `me` (my profile on my other devices), `presence`.
+- **Presence** (`PresenceService`, `PresenceNotifier`): each socket is a timestamped entry in a Valkey sorted set per user, refreshed every 30 s; entries older than 90 s don't count, so a crashed instance can't leave someone "online" forever. Only friends get presence; `invisible` = offline; `lastSeenAt` is written on the last disconnect and hidden when the owner chose "nobody". Without `REDIS_URL` presence is in memory (one instance).
+- **Several instances**: `RelayIoAdapter` uses the Socket.IO Redis adapter when `REDIS_URL` is set, with the same CORS rules as HTTP.
+- **Typing** is an encrypted MLS message sent over the socket, relayed only to the other devices in that conversation's group, never stored, max one per second per socket.
+- **Delivered ticks** need no server data: the receiving device sends an encrypted `recv` receipt; the sender shows ✓✓ once every other member's device received the message.
+- Web: `src/lib/relay/socket.ts` (connect with cookies, refresh + reconnect on `unauthorized`), push handlers in `api-client.ts`, typing and receipts in `conversations.ts`, composer calls `setTyping`. Polling stays as a 15 s fallback.
+- Tests: e2e with real sockets — refused without a session or from a foreign Origin; contact request pushed without email; friends see online → offline with last seen; envelope push wakes the device; typing relayed to the conversation only (a stranger can't inject, nothing stored); logout closes the socket. Manual: browser ↔ Node peer — push-driven delivery in milliseconds, typing both ways, delivered then read ticks, automatic reconnect after an API restart.
+- Bug found and fixed while testing: the global `OriginGuard` also ran for WebSocket messages and crashed on them; it now only checks HTTP requests (sockets are checked at the handshake).
+- Nest ideas: gateways and `@SubscribeMessage`, a custom `IoAdapter`, `@Global()` modules, Redis sorted sets, heartbeats.
 
-### Phase 6 — Client-only features ⏳ (web)
+### Phase 6 — Client-only features ✅ (web + one endpoint)
 
-No new server data. Over the local IndexedDB history: search, dashboard weekly stats, unread counts, pinned/muted/archived flags, export of local messages (merged with `GET /me/export`, which returns account data only), **disappearing messages** (timer inside the encrypted message; envelopes still expire on the server).
+No message data on the server. Everything runs over this device's encrypted history:
+- **Search**: the chat list searches chat names **and every local message**, with the match highlighted (`chat-list.tsx`).
+- **Dashboard stats, unread counts, pinned / muted / archived**: computed from local data (already true since Phase 4).
+- **Export**: `GET /me/export` returns everything the server stores about me (profile with my email, privacy, contacts, linked sign-ins, devices, sessions with browser names, conversation ids) — no messages, no other people's emails, 5/min. The web app adds this device's history and settings to the same JSON file.
+- **Disappearing messages**: a chat setting (off, 1 hour, 1 day, 1 week) sent as an encrypted `timer` message (in groups only the owner may change it). Each message then carries `ttl`; every device computes `expiresAt` and a sweep every 30 s deletes expired messages locally (`message.removed` event). Messages show a timer icon. The server never knows a chat has a timer; undelivered envelopes still expire after 30 days.
+- Tests: e2e for the export (own data, no messages, no secret hashes). Manual browser ↔ Node peer: search found a word that was only inside the peer's reply; the timer reached the peer encrypted; a message with `ttl` was removed by the sweep; the export had no messages and no other emails.
+- Limits: a sender can backdate `at` (the receiver uses the earlier of the sender's and the server's time), so a disappearing message can vanish early but never live longer. A device that is offline deletes its copies the next time it opens.
 
-### Phase 7 — Hardening and production ⏳
+### Phase 7 — Hardening and production ✅ (except the parts only the owner can do)
 
-- Rate limits on messages, commits, key claims, typing and contact requests; envelope size limits and **padding** to size buckets.
-- Web: strict CSP, Subresource Integrity, no third-party scripts or fonts at runtime.
-- Logs: request ids only; never IPs, ciphertext, keys or tokens; short retention.
-- CI: e2e job with a PostgreSQL service container; `prisma migrate deploy` in deploy.
+Done:
+- **Rate limits**: sign-in/register/refresh 10/min, contact requests 20/min, key claims and uploads 30/min, messages 120/min, commits 60/min, export 5/min, typing 1/s per socket (per IP; disabled under `NODE_ENV=test`).
+- **Size limits & padding**: JSON body 1 MB, message envelopes 64 KB, handshakes 512 KB; every encrypted payload is padded to a size bucket (256 B, 512 B, 1 KB…) so the server learns only the bucket.
+- **Signature binding**: the device signature inside each message now covers the MLS group id, so a signed message can't be replayed into another conversation (found in the internal review).
+- **API headers & logs**: helmet (HSTS, nosniff, frame denial…), `Cache-Control: no-store`, no `X-Powered-By`; one log line per request with a request id (also sent as `X-Request-Id`) — never IPs, query strings, headers or bodies. Swagger is disabled in production.
+- **Web**: Content-Security-Policy (only this site and the API, no third-party anything, `frame-ancestors 'none'`, workers only from this site), SRI on script files, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, restrictive `Permissions-Policy`. Inline scripts still need `'unsafe-inline'` (see `docs/security-review.md`).
+- **Production fixes found by testing**: `ts-mls` imports `@noble/hashes` without declaring it → the Docker image crashed at start; fixed with `packageExtensions` in `pnpm-workspace.yaml`. First-sign-up sessions got no pushes (socket connected before the device existed) → the socket reconnects after device setup.
+- **CI**: a second job runs `prisma migrate deploy` and all e2e tests against PostgreSQL 18 and Valkey service containers.
+- **Docker**: the API image builds and starts in production mode (health, readiness, socket, headers checked).
+- **Internal security review**: `docs/security-review.md` (fixed findings, known limitations, checklist for the external reviewer).
+
+Left for the owner (needs accounts, money or people):
 - **Independent security review** of the MLS integration before real users.
-- Deploy: API on Railway (Docker), web on Vercel, one parent domain (`COOKIE_DOMAIN`), managed Valkey. See `docs/deployment.md`.
+- **Deploy**: API on Railway (Docker, run `prisma:deploy` as the release step), web on Vercel, one parent domain with `COOKIE_DOMAIN`, managed PostgreSQL and Valkey — see `docs/deployment.md`. Nothing has been deployed.
+- Optional load test (e.g. k6) of sending and socket fan-out.
 
 ---
 
@@ -221,7 +242,6 @@ No new server data. Over the local IndexedDB history: search, dashboard weekly s
 - Sealed sender (server does not learn who sent an envelope), encrypted profiles, key transparency.
 - Device linking with **history transfer** from an old device (device-to-device, encrypted).
 - Opt-in encrypted backup (a key only the user knows); never on by default.
-- Post-quantum MLS ciphersuite when `ts-mls` supports it.
 - Encrypted attachments (encrypt on device, upload an opaque blob, send its key inside the message).
 - Push notifications without content (web push only wakes the app).
 - Email verification, password reset, change email, delete account.

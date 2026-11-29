@@ -29,7 +29,11 @@ import { TokenService } from './token.service.js';
       }),
     }),
     // At most 10 calls per minute per IP on routes that use ThrottlerGuard.
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 10 }]),
+    // Skipped in automated tests (NODE_ENV=test), which sign up many users per minute.
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: 60_000, limit: 10 }],
+      skipIf: () => process.env.NODE_ENV === 'test',
+    }),
   ],
   controllers: [AuthController],
   providers: [
@@ -43,6 +47,6 @@ import { TokenService } from './token.service.js';
     { provide: APP_GUARD, useClass: OriginGuard },
   ],
   // Other modules (chats, messages, Socket.IO) import AuthModule to protect routes.
-  exports: [AccessTokenGuard, TokenService, SessionService],
+  exports: [AccessTokenGuard, TokenService, SessionService, AuthCookies],
 })
 export class AuthModule {}
